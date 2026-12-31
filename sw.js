@@ -1,8 +1,10 @@
-const CACHE_NAME = 'hk-moto-parking-v2';
+const CACHE_NAME = 'hk-moto-parking-v3';
 const ASSETS = [
   './',
   './index.html',
   './spots.json',
+  './status.json',
+  './changelog.json',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

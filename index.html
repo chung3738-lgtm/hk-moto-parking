@@ -415,9 +415,23 @@
       <!-- Results List -->
       <div id="resultsList" class="results-list"></div>
 
+      <div class="card" style="padding:12px 14px; font-size:12px; display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+            <span style="width:8px;height:8px;border-radius:99px;background:var(--ok);display:inline-block;flex-shrink:0;"></span>
+            <strong style="font-size:12.5px;">每日 04:00 自動檢查運輸署更新</strong>
+          </div>
+          <button id="toggleChangelogBtn" type="button" class="btn-sec" style="padding:4px 9px; font-size:11.5px;">查看異動紀錄</button>
+        </div>
+        <div id="syncMeta" style="color:var(--muted); line-height:1.45;">
+          數據日期：<span id="updatedDate">2026-12-31</span> · 上次檢查：<span id="lastCheckedText">載入中…</span>
+        </div>
+        <div id="changelogBox" style="display:none; border-top:1px solid var(--border); padding-top:8px; color:var(--fg); line-height:1.5;"></div>
+      </div>
+
       <div class="footer-note">
-        數據來源：香港運輸署「第二代道路網絡」開放數據（<span id="updatedDate">2026-12-30</span>）<br/>
-        只列出路旁電單車專用泊車位（骨位），實際空位及臨時封路請以現場標誌為準。
+        數據來源：香港運輸署「第二代道路網絡」開放數據（<code>data.gov.hk</code>）<br/>
+        只列出路旁電單車專用泊車位（骨位），實時空位及臨時封路請以現場標誌為準。
       </div>
     </div>
 
@@ -1075,11 +1089,55 @@
           rem: arr[5] || ""
         }));
         document.getElementById("dataStat").textContent = `全港 ${data.totalBays.toLocaleString()} 個骨位 · ${allSpots.length} 組 · 可離線使用`;
-        document.getElementById("updatedDate").textContent = data.updated || "2026-12-30";
+        document.getElementById("updatedDate").textContent = data.updated || "2026-12-31";
         computeAndRender(false);
       } catch (e) {
         document.getElementById("dataStat").textContent = "載入骨位數據失敗，請重新整理";
         document.getElementById("resultsList").innerHTML = `<div class="card empty-state">暫未能讀取 spots.json，請確認網絡後重新整理。</div>`;
+      }
+
+      // Load daily auto-sync status and changelog
+      try {
+        const sResp = await fetch("./status.json?t=" + Date.now());
+        if (sResp.ok) {
+          const st = await sResp.json();
+          if (st.dataUpdated) document.getElementById("updatedDate").textContent = st.dataUpdated;
+          document.getElementById("lastCheckedText").textContent = st.lastCheckedAt || st.lastChecked || "今日";
+        }
+      } catch (e) {
+        document.getElementById("lastCheckedText").textContent = "離線模式";
+      }
+
+      let changelogData = [];
+      try {
+        const cResp = await fetch("./changelog.json?t=" + Date.now());
+        if (cResp.ok) changelogData = await cResp.json();
+      } catch (e) {}
+
+      const clBtn = document.getElementById("toggleChangelogBtn");
+      const clBox = document.getElementById("changelogBox");
+      if (clBtn && clBox) {
+        clBtn.addEventListener("click", () => {
+          const open = clBox.style.display === "block";
+          if (!open) {
+            if (!Array.isArray(changelogData) || changelogData.length === 0) {
+              clBox.innerHTML = `<span style="color:var(--muted);">暫時未有新異動紀錄，目前數據同運輸署官方一致。之後每日 04:00 HKT 會自動檢查。</span>`;
+            } else {
+              clBox.innerHTML = changelogData.slice(0, 8).map(item => {
+                const deltaStr = item.deltaBays > 0 ? `+${item.deltaBays}` : `${item.deltaBays}`;
+                const adds = (item.addedStreets || []).map(x => `${esc(x.street)}(+${x.diff})`).join("、");
+                const rems = (item.removedStreets || []).map(x => `${esc(x.street)}(-${x.diff})`).join("、");
+                return `<div style="padding:5px 0; border-bottom:1px dashed var(--border);">
+                  <strong>${esc(item.date)}</strong> · 總數 ${item.totalBays.toLocaleString()} 位（淨變化 ${deltaStr}）
+                  ${adds ? `<div style="color:var(--ok);">新增：${adds}</div>` : ""}
+                  ${rems ? `<div style="color:var(--danger);">減少：${rems}</div>` : ""}
+                </div>`;
+              }).join("");
+            }
+          }
+          clBox.style.display = open ? "none" : "block";
+          clBtn.textContent = open ? "查看異動紀錄" : "收起紀錄";
+        });
       }
     }
 
