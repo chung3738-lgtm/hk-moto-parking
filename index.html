@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f59e0b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="骨位導航" />
+  <title>全港電單車骨位導航 — 一鍵 Google Maps 搵位</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --accent: #d97706;
+      --accent-bg: rgba(245, 158, 11, 0.14);
+      --accent-fg: #ffffff;
+      --primary: #f59e0b;
+      --primary-text: #0f172a;
+      --ok: #16a34a;
+      --ok-bg: rgba(22, 163, 74, 0.13);
+      --danger: #e11d48;
+      --danger-bg: rgba(225, 29, 72, 0.12);
+      --nav-btn: #16a34a;
+      --nav-btn-fg: #ffffff;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #131b2e;
+        --subtle: #1c273d;
+        --border: #25334a;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #fbbf24;
+        --accent-bg: rgba(251, 191, 36, 0.16);
+        --accent-fg: #0f172a;
+        --primary: #fbbf24;
+        --primary-text: #0f172a;
+        --ok: #4ade80;
+        --ok-bg: rgba(74, 222, 128, 0.15);
+        --danger: #fb7185;
+        --danger-bg: rgba(251, 113, 133, 0.16);
+        --nav-btn: #22c55e;
+        --nav-btn-fg: #052e16;
+        --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 14px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+    button, input, select { font: inherit; color: inherit; background: transparent; border: 0; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top);
+    }
+    .topbar-inner {
+      max-width: 1200px; margin: 0 auto; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+      background: #0f172a; border: 2px solid var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--primary); font-weight: 900; font-size: 18px;
+    }
+    .brand-title { font-size: 16px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .tab-strip { display: flex; gap: 6px; flex-shrink: 0; }
+    .mode-btn {
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--muted);
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .mode-btn.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+
+    /* Layout */
+    .shell {
+      max-width: 1200px; margin: 0 auto;
+      padding: 12px 12px max(28px, calc(20px + env(safe-area-inset-bottom)));
+      display: grid; grid-template-columns: 1fr; gap: 12px;
+    }
+    @media (min-width: 960px) {
+      .shell { grid-template-columns: 440px 1fr; align-items: start; gap: 16px; padding: 16px; }
+      .right-col { position: sticky; top: 74px; }
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow);
+    }
+
+    /* Search Card */
+    .search-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .search-wrap { position: relative; }
+    .search-row { display: flex; gap: 8px; }
+    .search-input-box {
+      flex: 1; min-width: 0; position: relative; display: flex; align-items: center;
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .search-input-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--accent-bg); }
+    .search-input {
+      width: 100%; padding: 11px 36px 11px 36px; font-size: 15px; outline: none;
+    }
+    .search-icon {
+      position: absolute; left: 11px; color: var(--muted); pointer-events: none; display: flex;
+    }
+    .clear-btn {
+      position: absolute; right: 6px; width: 26px; height: 26px; border-radius: 999px;
+      display: none; align-items: center; justify-content: center; color: var(--muted); font-size: 16px;
+    }
+    .clear-btn:hover { background: var(--subtle); color: var(--fg); }
+
+    .btn-primary {
+      background: var(--primary); color: var(--primary-text); font-weight: 700;
+      padding: 10px 14px; border-radius: 12px; font-size: 14px; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-nav {
+      background: var(--nav-btn); color: var(--nav-btn-fg); font-weight: 700;
+      padding: 10px 14px; border-radius: 11px; font-size: 13px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn-nav:hover { opacity: 0.92; }
+    .btn-nav:active { transform: scale(0.97); }
+
+    .btn-sec {
+      background: var(--subtle); color: var(--fg); border: 1px solid var(--border);
+      padding: 8px 11px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: background 0.15s ease;
+    }
+    .btn-sec:hover { background: color-mix(in srgb, var(--fg) 7%, var(--subtle)); }
+
+    .action-row { display: flex; gap: 8px; align-items: center; }
+
+    /* Autocomplete dropdown */
+    .suggest-list {
+      position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 60;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22); max-height: 290px; overflow-y: auto;
+      display: none;
+    }
+    .suggest-item {
+      width: 100%; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .suggest-item:last-child { border-bottom: 0; }
+    .suggest-item:hover, .suggest-item:focus { background: var(--subtle); outline: none; }
+    .suggest-name { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .suggest-addr { font-size: 12px; color: var(--muted); }
+    .suggest-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); flex-shrink: 0; }
+
+    /* Auto-nav switch */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; background: var(--subtle); font-size: 12.5px;
+    }
+    .toggle-label { display: flex; align-items: center; gap: 6px; color: var(--fg); font-weight: 500; }
+    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: var(--border); border-radius: 999px;
+      cursor: pointer; transition: 0.2s;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+      background: #ffffff; border-radius: 50%; transition: 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .switch input:checked + .slider { background: var(--ok); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    /* Chips */
+    .chip-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .chip-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      white-space: nowrap; transition: all 0.14s ease;
+    }
+    .chip:hover { border-color: var(--primary); }
+    .chip.active { background: var(--accent-bg); border-color: var(--primary); color: var(--accent); font-weight: 600; }
+
+    /* Map */
+    .map-card { overflow: hidden; }
+    #map { width: 100%; height: 290px; background: var(--subtle); z-index: 1; }
+    @media (min-width: 960px) {
+      #map { height: calc(100vh - 135px); min-height: 500px; }
+    }
+    .map-footer {
+      padding: 8px 12px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--muted); flex-wrap: wrap;
+    }
+    .map-offline {
+      padding: 20px; text-align: center; color: var(--muted); font-size: 13px;
+    }
+
+    /* Filter row */
+    .filter-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 0 2px; flex-wrap: wrap;
+    }
+    .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+    .sort-select {
+      padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); font-size: 12px; outline: none;
+    }
+
+    /* Spot Cards */
+    .results-list { display: flex; flex-direction: column; gap: 10px; }
+    .spot-card {
+      padding: 13px 14px; border-radius: 14px; background: var(--card);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 9px; cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .spot-card:hover { border-color: color-mix(in srgb, var(--primary) 60%, var(--border)); }
+    .spot-card.top-pick { border: 2px solid var(--primary); }
+    .spot-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .spot-name { font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+    .spot-eng { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .spot-dist-box { text-align: right; flex-shrink: 0; }
+    .spot-dist { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.15; }
+    .spot-walk { font-size: 11.5px; color: var(--muted); }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-top { background: var(--primary); color: var(--primary-text); }
+    .badge-cap { background: var(--ok-bg); color: var(--ok); }
+    .badge-warn { background: var(--danger-bg); color: var(--danger); white-space: normal; border-radius: 8px; }
+    .badge-muted { background: var(--subtle); color: var(--muted); }
+
+    .spot-actions { display: grid; grid-template-columns: 1.35fr 0.85fr auto auto; gap: 6px; }
+    @media (max-width: 380px) {
+      .spot-actions { grid-template-columns: 1fr 1fr; }
+      .spot-actions .btn-nav { grid-column: 1 / -1; }
+    }
+
+    /* Dest banner */
+    .dest-banner {
+      padding: 10px 12px; border-radius: 12px; background: var(--accent-bg);
+      border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12.5px;
+    }
+    .dest-banner strong { font-size: 13px; }
+
+    /* Leaflet custom markers */
+    .spot-pin {
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 999px; font-weight: 800; font-size: 12px;
+      color: #0f172a; background: #fbbf24; border: 2px solid #0f172a;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .spot-pin.best {
+      background: #22c55e; color: #052e16; border: 2.5px solid #ffffff;
+      font-size: 13px; box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.35), 0 3px 10px rgba(0,0,0,0.4);
+    }
+    .dest-pin {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #e11d48; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.3), 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .footer-note {
+      font-size: 11.5px; color: var(--muted); text-align: center;
+      padding: 10px 8px 4px; line-height: 1.5;
+    }
+    .empty-state {
+      padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: max(20px, calc(12px + env(safe-area-inset-bottom)));
+      transform: translateX(-50%); z-index: 100;
+      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.35); display: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">P</div>
+        <div style="min-width:0;">
+          <div class="brand-title">全港電單車骨位導航</div>
+          <div class="brand-sub" id="dataStat">載入運輸署 13,179 個骨位數據中…</div>
+        </div>
+      </div>
+      <div class="tab-strip">
+        <button id="modeSearchBtn" type="button" class="mode-btn active">搵位</button>
+        <button id="modeFavBtn" type="button" class="mode-btn">收藏 (<span id="favCount">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Left Column: Search & List -->
+    <div class="left-col" style="display:flex; flex-direction:column; gap:12px;">
+
+      <!-- Search Panel -->
+      <section class="card search-card" id="searchSection">
+        <div class="search-wrap">
+          <div class="search-row">
+            <div class="search-input-box">
+              <span class="search-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input id="addressInput" type="search" class="search-input" autocomplete="off" placeholder="輸入香港地址、商場或街道…" />
+              <button id="clearInputBtn" type="button" class="clear-btn" aria-label="清除">×</button>
+            </div>
+          </div>
+          <div id="suggestList" class="suggest-list" role="listbox"></div>
+        </div>
+
+        <div class="action-row">
+          <button id="searchNavBtn" type="button" class="btn-primary" style="flex:1;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            <span>搵最近骨位</span>
+          </button>
+          <button id="gpsBtn" type="button" class="btn-sec" style="padding:10px 12px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
+            <span>我附近</span>
+          </button>
+        </div>
+
+        <!-- Auto redirect toggle -->
+        <label class="toggle-row" for="autoNavToggle">
+          <span class="toggle-label">
+            <span>搵到後自動開 Google Maps 導航</span>
+          </span>
+          <span class="switch">
+            <input id="autoNavToggle" type="checkbox" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <!-- Quick HK Hotspots -->
+        <div class="chip-strip" id="hotspotChips"></div>
+      </section>
+
+      <!-- Active Destination Banner -->
+      <div id="destBanner" class="dest-banner" style="display:none;">
+        <div style="min-width:0;">
+          <div style="color:var(--muted); font-size:11.5px;">目的地（已排序最近骨位）</div>
+          <strong id="destName" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></strong>
+        </div>
+        <button id="quickTopNavBtn" type="button" class="btn-nav" style="flex-shrink:0; padding:8px 11px;">導航 #1 →</button>
+      </div>
+
+      <!-- Recent Searches -->
+      <div id="recentWrap" style="display:none; flex-direction:column; gap:5px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0 2px;">
+          <span style="font-size:12px; color:var(--muted); font-weight:600;">最近搜尋</span>
+          <button id="clearHistoryBtn" type="button" style="font-size:11.5px; color:var(--muted);">清除</button>
+        </div>
+        <div id="recentChips" class="chip-strip"></div>
+      </div>
+
+      <!-- Filter & Sort -->
+      <div class="filter-bar" id="filterBar">
+        <div class="filter-pills" id="capFilters">
+          <button type="button" class="chip active" data-mincap="0">全部</button>
+          <button type="button" class="chip" data-mincap="5">5位+</button>
+          <button type="button" class="chip" data-mincap="10">10位+</button>
+          <button type="button" class="chip" data-mincap="20">20位+</button>
+        </div>
+        <select id="sortSelect" class="sort-select" aria-label="排序方式">
+          <option value="dist">最近距離</option>
+          <option value="cap">最多車位</option>
+        </select>
+      </div>
+
+      <!-- Results List -->
+      <div id="resultsList" class="results-list"></div>
+
+      <div class="footer-note">
+        數據來源：香港運輸署「第二代道路網絡」開放數據（<span id="updatedDate">2026-12-30</span>）<br/>
+        只列出路旁電單車專用泊車位（骨位），實際空位及臨時封路請以現場標誌為準。
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive Map -->
+    <div class="right-col">
+      <div class="card map-card">
+        <div id="map"></div>
+        <div class="map-footer">
+          <span id="mapStatus">移動地圖可即時瀏覽各區骨位</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:99px;background:#22c55e;display:inline-block;"></span>最近</span>
+            <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;border-radius:99px;background:#fbbf24;display:inline-block;"></span>骨位（數字=車位數）</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+  (function () {
+    "use strict";
+
+    // Popular HK presets for instant zero-latency search
+    const HOTSPOTS = [
+      { name: "旺角朗豪坊", lat: 22.3181, lon: 114.1686 },
+      { name: "銅鑼灣時代廣場", lat: 22.2782, lon: 114.1826 },
+      { name: "尖沙咀海港城", lat: 22.2952, lon: 114.1689 },
+      { name: "中環置地廣場", lat: 22.2809, lon: 114.1583 },
+      { name: "灣仔修頓", lat: 22.2775, lon: 114.1726 },
+      { name: "觀塘 apm", lat: 22.3122, lon: 114.2251 },
+      { name: "荃灣廣場", lat: 22.3709, lon: 114.1113 },
+      { name: "沙田新城市", lat: 22.3818, lon: 114.1886 },
+      { name: "元朗形點", lat: 22.4452, lon: 114.0355 },
+      { name: "屯門市廣場", lat: 22.3931, lon: 113.9766 }
+    ];
+
+    const STORAGE_KEY = "hk_moto_parking_v1";
+    function loadPrefs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return {
+          autoNav: !!raw.autoNav,
+          favs: Array.isArray(raw.favs) ? raw.favs : [],
+          history: Array.isArray(raw.history) ? raw.history : []
+        };
+      } catch (e) {
+        return { autoNav: false, favs: [], history: [] };
+      }
+    }
+    let prefs = loadPrefs();
+    function savePrefs() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch (e) {}
+      document.getElementById("favCount").textContent = prefs.favs.length;
+    }
+
+    // State
+    let allSpots = []; // {id, lat, lon, chi, eng, cap, rem}
+    let currentDest = { name: "旺角朗豪坊", lat: 22.3181, lon: 114.1686 };
+    let currentMode = "search"; // search | fav
+    let minCap = 0;
+    let sortBy = "dist";
+    let lastNearest = [];
+    let map = null;
+    let markerLayer = null;
+    let routeLine = null;
+    let suggestTimer = null;
+
+    // Helpers
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const p1 = toRad(lat1), p2 = toRad(lat2);
+      const dp = toRad(lat2 - lat1), dl = toRad(lon2 - lon1);
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    function fmtDist(m) {
+      if (m < 1000) return `${Math.round(m)} 米`;
+      return `${(m / 1000).toFixed(2)} 公里`;
+    }
+
+    function estWalkMin(m) {
+      // HK sidewalk walking ~72m/min (factor 1.25 for indirect routing)
+      return Math.max(1, Math.round((m * 1.25) / 72));
+    }
+
+    function gmapsNavUrl(lat, lon) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
+    }
+
+    function gmapsStreetViewUrl(lat, lon) {
+      return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+    }
+
+    function spotKey(s) {
+      return `${s.lat.toFixed(5)},${s.lon.toFixed(5)}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 2300);
+    }
+
+    async function copyText(txt, msg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast(msg || "已複製！");
+      } catch (e) {
+        showToast("無法複製");
+      }
+    }
+
+    // ============ MAP SETUP ============
+    function initMap() {
+      const mapEl = document.getElementById("map");
+      if (typeof L === "undefined") {
+        mapEl.innerHTML = `<div class="map-offline">地圖元件離線暫未能載入，但你依然可以正常搜尋全港 13,179 個骨位並一鍵開 Google Maps 導航！</div>`;
+        return;
+      }
+      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const tileUrl = isDark
+        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+
+      map = L.map("map", { zoomControl: true, attributionControl: true }).setView([currentDest.lat, currentDest.lon], 16);
+      const tileLayer = L.tileLayer(tileUrl, {
+        maxZoom: 20,
+        subdomains: "abcd",
+        attribution: "&copy; OSM &copy; CARTO | 數據：運輸署"
+      });
+      tileLayer.addTo(map);
+      // Fallback to standard OSM if CARTO tile fails
+      let fallbackDone = false;
+      tileLayer.on("tileerror", () => {
+        if (!fallbackDone) {
+          fallbackDone = true;
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+        }
+      });
+
+      markerLayer = L.layerGroup().addTo(map);
+      map.on("moveend", () => {
+        if (currentMode === "search") drawViewportSpots();
+      });
+    }
+
+    function drawMapForResults(results, dest) {
+      if (!map || !markerLayer) return;
+      markerLayer.clearLayers();
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+
+      if (dest) {
+        const destIcon = L.divIcon({ className: "", html: `<div class="dest-pin"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+        L.marker([dest.lat, dest.lon], { icon: destIcon, zIndexOffset: 500 })
+          .bindPopup(`<strong>目的地</strong><br/>${esc(dest.name)}`)
+          .addTo(markerLayer);
+      }
+
+      const best = results[0];
+      if (best && dest) {
+        routeLine = L.polyline([[dest.lat, dest.lon], [best.lat, best.lon]], {
+          color: "#22c55e", weight: 3, dashArray: "6 6", opacity: 0.9
+        }).addTo(map);
+      }
+
+      // Draw top 12 nearby results distinctly
+      results.slice(0, 12).forEach((s, idx) => {
+        const isBest = idx === 0;
+        const size = isBest ? 34 : 28;
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="spot-pin ${isBest ? "best" : ""}" style="width:${size}px;height:${size}px;">${s.cap}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        });
+        L.marker([s.lat, s.lon], { icon, zIndexOffset: isBest ? 900 : 300 })
+          .bindPopup(`
+            <div style="min-width:170px;font-family:inherit;line-height:1.4;">
+              <strong style="font-size:14px;">${isBest ? "★ 最近 · " : ""}${esc(s.chi)}</strong><br/>
+              <span style="color:#64748b;font-size:12px;">${esc(s.eng)}</span><br/>
+              <span style="font-size:12px;font-weight:700;">${s.cap} 個位 · ${fmtDist(s.dist)}</span>
+              ${s.rem ? `<div style="color:#dc2626;font-size:11px;margin-top:3px;">⚠ ${esc(s.rem)}</div>` : ""}
+              <div style="margin-top:7px;">
+                <a href="${gmapsNavUrl(s.lat, s.lon)}" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;padding:5px 10px;border-radius:7px;font-weight:700;font-size:12px;">Google Maps 導航 →</a>
+              </div>
+            </div>
+          `)
+          .addTo(markerLayer);
+      });
+
+      if (best && dest) {
+        const bounds = L.latLngBounds([[dest.lat, dest.lon], [best.lat, best.lon]]);
+        results.slice(1, 5).forEach(s => bounds.extend([s.lat, s.lon]));
+        map.fitBounds(bounds, { padding: [46, 46], maxZoom: 17 });
+      } else if (dest) {
+        map.setView([dest.lat, dest.lon], 16);
+      }
+      document.getElementById("mapStatus").textContent = best
+        ? `最近：${best.chi}（${fmtDist(best.dist)}，${best.cap} 位）`
+        : "全港電單車骨位地圖";
+    }
+
+    function drawViewportSpots() {
+      if (!map || !markerLayer || allSpots.length === 0) return;
+      const zoom = map.getZoom();
+      if (zoom < 14) return;
+      const b = map.getBounds();
+      const shownIds = new Set(lastNearest.slice(0, 12).map(s => s.id));
+      let added = 0;
+      for (const s of allSpots) {
+        if (shownIds.has(s.id) || s.cap < minCap) continue;
+        if (b.contains([s.lat, s.lon]) && added < 80) {
+          added++;
+          const m = L.circleMarker([s.lat, s.lon], {
+            radius: s.cap >= 15 ? 7 : 5,
+            fillColor: "#f59e0b",
+            color: "#0f172a",
+            weight: 1.5,
+            fillOpacity: 0.78
+          }).bindPopup(`
+            <div style="min-width:160px;">
+              <strong>${esc(s.chi)}</strong><br/>
+              <span style="color:#64748b;font-size:12px;">${esc(s.eng)}</span><br/>
+              <span style="font-weight:700;font-size:12px;">${s.cap} 個位</span>
+              ${s.rem ? `<div style="color:#dc2626;font-size:11px;margin-top:2px;">⚠ ${esc(s.rem)}</div>` : ""}
+              <div style="margin-top:6px;">
+                <a href="${gmapsNavUrl(s.lat, s.lon)}" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;padding:5px 9px;border-radius:6px;font-weight:700;font-size:12px;">導航 →</a>
+              </div>
+            </div>
+          `);
+          m.addTo(markerLayer);
+        }
+      }
+    }
+
+    // ============ ADDRESS SEARCH (HK Gov ALS + Offline Fallback) ============
+    async function geocodeALS(query) {
+      const q = query.trim();
+      if (!q) return [];
+      const results = [];
+      try {
+        const url = `https://www.als.gov.hk/lookup?q=${encodeURIComponent(q)}&n=6`;
+        const resp = await fetch(url, { headers: { Accept: "application/json" } });
+        if (resp.ok) {
+          const data = await resp.json();
+          const list = data.SuggestedAddress || [];
+          for (const item of list) {
+            const pa = item.Address && item.Address.PremisesAddress;
+            if (!pa || !pa.GeospatialInformation) continue;
+            const lat = parseFloat(pa.GeospatialInformation.Latitude);
+            const lon = parseFloat(pa.GeospatialInformation.Longitude);
+            if (!isFinite(lat) || !isFinite(lon)) continue;
+            const chi = pa.ChiPremisesAddress || {};
+            const eng = pa.EngPremisesAddress || {};
+            const streetChi = (chi.ChiStreet && chi.ChiStreet.StreetName) || "";
+            const bldgNo = (chi.ChiStreet && chi.ChiStreet.BuildingNoFrom) ? `${chi.ChiStreet.BuildingNoFrom}號` : "";
+            const distChi = (chi.ChiDistrict && chi.ChiDistrict.DcDistrict) || "";
+            const bldgChi = chi.BuildingName || "";
+            const estChi = (chi.ChiEstate && chi.ChiEstate.EstateName) || "";
+            const title = bldgChi || estChi || (streetChi + bldgNo) || (eng.BuildingName || (eng.EngStreet && eng.EngStreet.StreetName) || q);
+            const subParts = [distChi, streetChi && bldgChi ? (streetChi + bldgNo) : ""].filter(Boolean);
+            results.push({ name: title, sub: subParts.join(" · ") || "香港地址", lat, lon, tag: distChi || "地址" });
+          }
+        }
+      } catch (e) {
+        // Offline fallback handled below
+      }
+
+      // Deduplicate by ~25m
+      const dedup = [];
+      for (const r of results) {
+        if (!dedup.some(x => x.name === r.name && haversine(x.lat, x.lon, r.lat, r.lon) < 40)) {
+          dedup.push(r);
+        }
+      }
+
+      // Supplement with matching street bone spots (works 100% offline!)
+      const ql = q.toLowerCase();
+      const matchedStreets = new Set();
+      for (const s of allSpots) {
+        if (s.chi.includes(q) || s.eng.toLowerCase().includes(ql)) {
+          const sk = s.chi;
+          if (!matchedStreets.has(sk) && dedup.length < 10) {
+            matchedStreets.add(sk);
+            dedup.push({
+              name: s.chi,
+              sub: `${s.eng}（有骨位 · ${s.cap} 個位）`,
+              lat: s.lat, lon: s.lon, tag: "骨位街"
+            });
+          }
+        }
+      }
+      return dedup.slice(0, 8);
+    }
+
+    function renderSuggestions(items) {
+      const box = document.getElementById("suggestList");
+      if (!items || items.length === 0) {
+        box.style.display = "none";
+        return;
+      }
+      box.innerHTML = items.map((it, i) => `
+        <button type="button" class="suggest-item" data-sidx="${i}">
+          <div class="suggest-name">
+            <span>${esc(it.name)}</span>
+            <span class="suggest-tag">${esc(it.tag || "香港")}</span>
+          </div>
+          <div class="suggest-addr">${esc(it.sub || "")}</div>
+        </button>
+      `).join("");
+      box.style.display = "block";
+      box.querySelectorAll("[data-sidx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pick = items[Number(btn.dataset.sidx)];
+          box.style.display = "none";
+          document.getElementById("addressInput").value = pick.name;
+          updateClearBtn();
+          selectDestination(pick, prefs.autoNav);
+        });
+      });
+    }
+
+    function selectDestination(dest, triggerAutoNav) {
+      currentDest = { name: dest.name, lat: dest.lat, lon: dest.lon };
+      currentMode = "search";
+      updateModeButtons();
+      pushHistory(currentDest);
+      computeAndRender(triggerAutoNav);
+    }
+
+    function pushHistory(dest) {
+      if (!dest || dest.name === "我嘅目前位置") return;
+      prefs.history = [dest, ...prefs.history.filter(h => h.name !== dest.name)].slice(0, 6);
+      savePrefs();
+      renderRecentChips();
+    }
+
+    function renderRecentChips() {
+      const wrap = document.getElementById("recentWrap");
+      const box = document.getElementById("recentChips");
+      if (!prefs.history.length || currentMode === "fav") {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "flex";
+      box.innerHTML = prefs.history.map((h, i) => `<button type="button" class="chip" data-hidx="${i}">${esc(h.name)}</button>`).join("");
+      box.querySelectorAll("[data-hidx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const h = prefs.history[Number(btn.dataset.hidx)];
+          document.getElementById("addressInput").value = h.name;
+          updateClearBtn();
+          selectDestination(h, prefs.autoNav);
+        });
+      });
+    }
+
+    // ============ FIND NEAREST & RENDER CARDS ============
+    function computeAndRender(triggerAutoNav) {
+      if (allSpots.length === 0) return;
+
+      const listEl = document.getElementById("resultsList");
+      const banner = document.getElementById("destBanner");
+      const filterBar = document.getElementById("filterBar");
+
+      if (currentMode === "fav") {
+        banner.style.display = "none";
+        filterBar.style.display = "none";
+        document.getElementById("recentWrap").style.display = "none";
+        const favSet = new Set(prefs.favs);
+        const favSpots = allSpots.filter(s => favSet.has(spotKey(s))).map(s => ({
+          ...s,
+          dist: haversine(currentDest.lat, currentDest.lon, s.lat, s.lon)
+        }));
+        if (favSpots.length === 0) {
+          listEl.innerHTML = `<div class="card empty-state">暫時未有收藏骨位。<br/>喺搜尋結果撳「☆」即可加入常用骨位，方便每次出發一鍵導航！</div>`;
+          return;
+        }
+        renderSpotCards(favSpots, false);
+        drawMapForResults(favSpots, null);
+        return;
+      }
+
+      banner.style.display = "flex";
+      filterBar.style.display = "flex";
+      document.getElementById("destName").textContent = currentDest.name;
+      renderRecentChips();
+
+      let ranked = allSpots
+        .filter(s => s.cap >= minCap)
+        .map(s => ({ ...s, dist: haversine(currentDest.lat, currentDest.lon, s.lat, s.lon) }))
+        .sort((a, b) => a.dist - b.dist);
+
+      let displayList = ranked.slice(0, 25);
+      if (sortBy === "cap") {
+        displayList = [...displayList].sort((a, b) => b.cap - a.cap || a.dist - b.dist);
+      }
+
+      lastNearest = displayList;
+      if (displayList.length === 0) {
+        listEl.innerHTML = `<div class="card empty-state">附近暫時冇符合「${minCap}位+」嘅骨位，試下轉返「全部」。</div>`;
+        return;
+      }
+
+      renderSpotCards(displayList, true);
+      drawMapForResults(ranked.slice(0, 12), currentDest);
+
+      if (triggerAutoNav && ranked[0]) {
+        const best = ranked[0];
+        showToast(`最近：${best.chi}（${fmtDist(best.dist)}），正開啟 Google Maps…`);
+        setTimeout(() => {
+          window.location.href = gmapsNavUrl(best.lat, best.lon);
+        }, 350);
+      }
+    }
+
+    function renderSpotCards(items, showRank) {
+      const listEl = document.getElementById("resultsList");
+      const favSet = new Set(prefs.favs);
+      listEl.innerHTML = items.map((s, idx) => {
+        const isBest = showRank && sortBy === "dist" && idx === 0;
+        const isFav = favSet.has(spotKey(s));
+        return `
+          <article class="spot-card ${isBest ? "top-pick" : ""}" data-focus="${idx}">
+            <div class="spot-head">
+              <div style="min-width:0;">
+                <div class="spot-name">${esc(s.chi)}</div>
+                <div class="spot-eng">${esc(s.eng)}</div>
+              </div>
+              <div class="spot-dist-box">
+                <div class="spot-dist">${fmtDist(s.dist)}</div>
+                <div class="spot-walk">步行約 ${estWalkMin(s.dist)} 分鐘</div>
+              </div>
+            </div>
+            <div class="badge-row">
+              ${isBest ? `<span class="badge badge-top">#1 最近骨位</span>` : showRank ? `<span class="badge badge-muted">#${idx + 1}</span>` : ""}
+              <span class="badge badge-cap">${s.cap} 個電單車位</span>
+              ${s.rem ? `<span class="badge badge-warn">⚠ ${esc(s.rem)}</span>` : ""}
+            </div>
+            <div class="spot-actions">
+              <a href="${gmapsNavUrl(s.lat, s.lon)}" target="_blank" rel="noopener" class="btn-nav" data-stop>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                <span>Google Maps 導航</span>
+              </a>
+              <a href="${gmapsStreetViewUrl(s.lat, s.lon)}" target="_blank" rel="noopener" class="btn-sec" data-stop>街景睇位</a>
+              <button type="button" class="btn-sec" data-copy="${s.lat},${s.lon}" data-stop title="複製座標">座標</button>
+              <button type="button" class="btn-sec" data-fav="${spotKey(s)}" data-stop title="${isFav ? "取消收藏" : "加入收藏"}" style="color:${isFav ? "var(--accent)" : "var(--muted)"}; font-size:15px; padding:6px 10px;">${isFav ? "★" : "☆"}</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-stop]").forEach(el => {
+        el.addEventListener("click", e => e.stopPropagation());
+      });
+      listEl.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => copyText(btn.dataset.copy, `已複製座標：${btn.dataset.copy}`));
+      });
+      listEl.querySelectorAll("[data-fav]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.fav;
+          if (prefs.favs.includes(k)) {
+            prefs.favs = prefs.favs.filter(x => x !== k);
+            showToast("已取消收藏");
+          } else {
+            prefs.favs.push(k);
+            showToast("已加入收藏");
+          }
+          savePrefs();
+          computeAndRender(false);
+        });
+      });
+      listEl.querySelectorAll("[data-focus]").forEach(card => {
+        card.addEventListener("click", () => {
+          const s = items[Number(card.dataset.focus)];
+          if (map && s) {
+            map.setView([s.lat, s.lon], 18, { animate: true });
+            if (window.innerWidth < 960) {
+              document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }
+        });
+      });
+    }
+
+    // ============ UI EVENTS ============
+    const inputEl = document.getElementById("addressInput");
+    const clearBtn = document.getElementById("clearInputBtn");
+    function updateClearBtn() {
+      clearBtn.style.display = inputEl.value.trim() ? "flex" : "none";
+    }
+
+    inputEl.addEventListener("input", () => {
+      updateClearBtn();
+      if (suggestTimer) clearTimeout(suggestTimer);
+      const q = inputEl.value.trim();
+      if (!q) {
+        document.getElementById("suggestList").style.display = "none";
+        return;
+      }
+      suggestTimer = setTimeout(async () => {
+        const sug = await geocodeALS(q);
+        renderSuggestions(sug);
+      }, 280);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      inputEl.value = "";
+      updateClearBtn();
+      document.getElementById("suggestList").style.display = "none";
+      inputEl.focus();
+    });
+
+    async function runSearchAndMaybeNav() {
+      const q = inputEl.value.trim();
+      document.getElementById("suggestList").style.display = "none";
+      if (!q) {
+        showToast("請先輸入地址，或者撳「我附近」");
+        inputEl.focus();
+        return;
+      }
+      // Check preset hotspots first
+      const preset = HOTSPOTS.find(h => h.name === q || h.name.includes(q));
+      if (preset) {
+        selectDestination(preset, prefs.autoNav);
+        return;
+      }
+      const btn = document.getElementById("searchNavBtn");
+      btn.disabled = true;
+      btn.querySelector("span").textContent = "搜尋中…";
+      try {
+        const results = await geocodeALS(q);
+        if (results.length === 0) {
+          showToast("搵唔到呢個地址，試下簡短少少（例如街名或商場名）");
+        } else {
+          selectDestination(results[0], prefs.autoNav);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.querySelector("span").textContent = "搵最近骨位";
+      }
+    }
+
+    document.getElementById("searchNavBtn").addEventListener("click", runSearchAndMaybeNav);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearchAndMaybeNav();
+      }
+    });
+
+    document.getElementById("quickTopNavBtn").addEventListener("click", () => {
+      if (lastNearest[0]) {
+        const best = lastNearest.reduce((a, b) => a.dist < b.dist ? a : b);
+        window.location.href = gmapsNavUrl(best.lat, best.lon);
+      }
+    });
+
+    document.getElementById("gpsBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        showToast("此裝置唔支援 GPS 定位");
+        return;
+      }
+      showToast("定位中…");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          selectDestination({
+            name: "我嘅目前位置",
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude
+          }, prefs.autoNav);
+        },
+        () => showToast("未能取得定位，請確認已允許瀏覽器定位權限"),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    const autoToggle = document.getElementById("autoNavToggle");
+    autoToggle.checked = prefs.autoNav;
+    autoToggle.addEventListener("change", () => {
+      prefs.autoNav = autoToggle.checked;
+      savePrefs();
+      showToast(prefs.autoNav ? "已開啟：搵到即自動跳去 Google Maps 導航" : "已關閉：先顯示最近骨位清單");
+    });
+
+    document.getElementById("capFilters").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        minCap = Number(btn.dataset.mincap);
+        document.getElementById("capFilters").querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+        computeAndRender(false);
+      });
+    });
+
+    document.getElementById("sortSelect").addEventListener("change", (e) => {
+      sortBy = e.target.value;
+      computeAndRender(false);
+    });
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      prefs.history = [];
+      savePrefs();
+      renderRecentChips();
+    });
+
+    function updateModeButtons() {
+      document.getElementById("modeSearchBtn").classList.toggle("active", currentMode === "search");
+      document.getElementById("modeFavBtn").classList.toggle("active", currentMode === "fav");
+      document.getElementById("searchSection").style.display = currentMode === "fav" ? "none" : "flex";
+    }
+    document.getElementById("modeSearchBtn").addEventListener("click", () => {
+      currentMode = "search"; updateModeButtons(); computeAndRender(false);
+    });
+    document.getElementById("modeFavBtn").addEventListener("click", () => {
+      currentMode = "fav"; updateModeButtons(); computeAndRender(false);
+    });
+
+    // Close suggestions on outside click
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-wrap")) {
+        document.getElementById("suggestList").style.display = "none";
+      }
+    });
+
+    // Hotspots render
+    const hotspotBox = document.getElementById("hotspotChips");
+    hotspotBox.innerHTML = HOTSPOTS.map((h, i) => `<button type="button" class="chip" data-hs="${i}">${esc(h.name)}</button>`).join("");
+    hotspotBox.querySelectorAll("[data-hs]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const h = HOTSPOTS[Number(btn.dataset.hs)];
+        inputEl.value = h.name;
+        updateClearBtn();
+        selectDestination(h, prefs.autoNav);
+      });
+    });
+
+    // ============ BOOT ============
+    async function boot() {
+      savePrefs();
+      initMap();
+      try {
+        const resp = await fetch("./spots.json");
+        const data = await resp.json();
+        allSpots = data.spots.map((arr, idx) => ({
+          id: idx,
+          lat: arr[0],
+          lon: arr[1],
+          chi: arr[2],
+          eng: arr[3],
+          cap: arr[4],
+          rem: arr[5] || ""
+        }));
+        document.getElementById("dataStat").textContent = `全港 ${data.totalBays.toLocaleString()} 個骨位 · ${allSpots.length} 組 · 可離線使用`;
+        document.getElementById("updatedDate").textContent = data.updated || "2026-12-30";
+        computeAndRender(false);
+      } catch (e) {
+        document.getElementById("dataStat").textContent = "載入骨位數據失敗，請重新整理";
+        document.getElementById("resultsList").innerHTML = `<div class="card empty-state">暫未能讀取 spots.json，請確認網絡後重新整理。</div>`;
+      }
+    }
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").then(r => r.update().catch(() => {})).catch(() => {});
+      });
+    }
+
+    boot();
+  })();
+  </script>
+</body>
+</html>
