@@ -59,10 +59,14 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 14px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 14px; line-height: 1.45; -webkit-tap-highlight-color: transparent; overflow-x: hidden; max-width: 100%; }
     button, input, select { font: inherit; color: inherit; background: transparent; border: 0; }
     button { cursor: pointer; }
     a { color: inherit; text-decoration: none; }
+    .left-col, .right-col { min-width: 0; max-width: 100%; }
+    @media (prefers-color-scheme: dark) {
+      .leaflet-tile-pane { filter: brightness(0.86) contrast(1.06) invert(0.92) hue-rotate(180deg); }
+    }
 
     /* Header */
     .topbar {
@@ -108,10 +112,11 @@
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; box-shadow: var(--shadow);
+      min-width: 0; max-width: 100%;
     }
 
     /* Search Card */
-    .search-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .search-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .search-wrap { position: relative; }
     .search-row { display: flex; gap: 8px; }
     .search-input-box {
@@ -264,9 +269,9 @@
     .badge-muted { background: var(--subtle); color: var(--muted); }
 
     .spot-actions { display: grid; grid-template-columns: 1.35fr 0.85fr auto auto; gap: 6px; }
-    @media (max-width: 380px) {
-      .spot-actions { grid-template-columns: 1fr 1fr; }
-      .spot-actions .btn-nav { grid-column: 1 / -1; }
+    @media (max-width: 440px) {
+      .spot-actions { grid-template-columns: 1fr 1fr auto; }
+      .spot-actions .btn-nav { grid-column: 1 / -1; padding: 11px 14px; font-size: 14px; }
     }
 
     /* Dest banner */
@@ -553,26 +558,11 @@
         mapEl.innerHTML = `<div class="map-offline">地圖元件離線暫未能載入，但你依然可以正常搜尋全港 13,179 個骨位並一鍵開 Google Maps 導航！</div>`;
         return;
       }
-      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const tileUrl = isDark
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-
       map = L.map("map", { zoomControl: true, attributionControl: true }).setView([currentDest.lat, currentDest.lon], 16);
-      const tileLayer = L.tileLayer(tileUrl, {
-        maxZoom: 20,
-        subdomains: "abcd",
-        attribution: "&copy; OSM &copy; CARTO | 數據：運輸署"
-      });
-      tileLayer.addTo(map);
-      // Fallback to standard OSM if CARTO tile fails
-      let fallbackDone = false;
-      tileLayer.on("tileerror", () => {
-        if (!fallbackDone) {
-          fallbackDone = true;
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-        }
-      });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap | 數據：香港運輸署"
+      }).addTo(map);
 
       markerLayer = L.layerGroup().addTo(map);
       map.on("moveend", () => {
