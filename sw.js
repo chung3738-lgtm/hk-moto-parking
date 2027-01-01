@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hk-moto-parking-v6';
+const CACHE_NAME = 'hk-moto-parking-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (event) => {
   const url = event.request.url;
   if (event.request.method !== 'GET') return;
   // Don't cache live address lookup or map tiles aggressively in SW
-  if (url.includes('als.gov.hk') || url.includes('basemaps.cartocdn.com') || url.includes('tile.openstreetmap.org')) return;
+  if (url.includes('als.gov.hk') || url.includes('basemaps.cartocdn.com') || url.includes('tile.openstreetmap.org') || url.includes('hkmapservice.gov.hk') || url.includes('arcgisonline.com')) return;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {

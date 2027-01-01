@@ -50,7 +50,7 @@
         --danger-bg: rgba(251, 113, 133, 0.16);
         --shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
       }
-      .leaflet-tile-pane { filter: brightness(0.86) contrast(1.06) invert(0.92) hue-rotate(180deg); }
+      .leaflet-tile-pane .osm-base { filter: brightness(0.86) contrast(1.06) invert(0.92) hue-rotate(180deg); }
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -185,6 +185,40 @@
       font-size: 20px; font-weight: 700; color: var(--fg); line-height: 1;
     }
     .zoom-btn:first-child { border-bottom: 1px solid var(--border); }
+
+    /* Google Maps-style Map Type Picker */
+    .map-tr-controls {
+      position: absolute; right: 10px; top: 10px; z-index: 520;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    }
+    .map-fab.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+    .maptype-popover {
+      position: absolute; right: 10px; top: 56px; z-index: 620;
+      width: 248px; background: color-mix(in srgb, var(--card) 97%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,0.32);
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .maptype-popover.open { display: flex; }
+    .maptype-title { font-size: 12px; font-weight: 800; color: var(--fg); display: flex; justify-content: space-between; align-items: center; }
+    .maptype-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .maptype-opt {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 3px; border-radius: 9px; font-size: 11px; font-weight: 700; color: var(--muted);
+    }
+    .maptype-opt.active { color: var(--accent); }
+    .mt-thumb {
+      width: 48px; height: 42px; border-radius: 8px; border: 2px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .maptype-opt.active .mt-thumb { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+    .mt-thumb.std { background: linear-gradient(135deg, #dbeafe 0%, #dbeafe 48%, #f1f5f9 48%, #e2e8f0 100%); }
+    .mt-thumb.std::after { content: ""; position: absolute; left: 0; right: 0; top: 55%; height: 2px; background: #f59e0b; transform: rotate(-18deg); }
+    .mt-thumb.sat { background: radial-gradient(circle at 30% 35%, #166534, #14532d 48%, #0c4a6e 52%, #082f49 100%); }
+    .mt-thumb.hyb { background: radial-gradient(circle at 30% 35%, #166534, #14532d 48%, #0c4a6e 52%, #082f49 100%); }
+    .mt-thumb.hyb::after { content: "香港"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; }
+    .mt-thumb.ter { background: linear-gradient(140deg, #bbf7d0 0%, #86efac 40%, #d9f99d 55%, #bae6fd 56%, #7dd3fc 100%); }
 
     /* Ultra-clean bottom bar (mobile) / side panel (desktop) */
     .bottom-panel {
@@ -364,6 +398,25 @@
           </div>
         </div>
 
+        <div class="map-tr-controls">
+          <button id="mapTypeBtn" type="button" class="map-fab" aria-label="切換地圖類型" title="地圖類型">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+          </button>
+        </div>
+
+        <div id="mapTypePopover" class="maptype-popover" role="dialog" aria-label="選擇地圖類型">
+          <div class="maptype-title">
+            <span>地圖類型</span>
+            <span style="font-size:10px;color:var(--muted);font-weight:600;">衛星 / 地形由香港地政總署提供</span>
+          </div>
+          <div class="maptype-grid">
+            <button type="button" class="maptype-opt active" data-maptype="standard"><span class="mt-thumb std"></span><span>預設</span></button>
+            <button type="button" class="maptype-opt" data-maptype="satellite"><span class="mt-thumb sat"></span><span>衛星</span></button>
+            <button type="button" class="maptype-opt" data-maptype="hybrid"><span class="mt-thumb hyb"></span><span>混合</span></button>
+            <button type="button" class="maptype-opt" data-maptype="terrain"><span class="mt-thumb ter"></span><span>地形</span></button>
+          </div>
+        </div>
+
         <div class="map-br-controls">
           <button id="allHkBtn" type="button" class="map-fab" title="睇晒全港骨位">全港</button>
           <div class="zoom-stack">
@@ -473,8 +526,40 @@
     let showMore = false;
     let totalBays = 13179;
 
-    let map = null, canvasRenderer = null, allSpotsLayer = null, highlightLayer = null, routeLine = null;
+    let map = null, baseTileGroup = null, canvasRenderer = null, allSpotsLayer = null, highlightLayer = null, routeLine = null;
     let suggestTimer = null;
+
+    let mapType = "standard";
+    try {
+      const mt = localStorage.getItem("hk_moto_map_type");
+      if (["standard", "satellite", "hybrid", "terrain"].includes(mt)) mapType = mt;
+    } catch (e) {}
+    const MAP_TYPE_NAMES = { standard: "預設", satellite: "衛星", hybrid: "混合", terrain: "地形" };
+    function setMapType(type) {
+      if (!MAP_TYPE_NAMES[type]) type = "standard";
+      mapType = type;
+      try { localStorage.setItem("hk_moto_map_type", type); } catch (e) {}
+      if (baseTileGroup) {
+        baseTileGroup.clearLayers();
+        if (type === "standard") {
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { className: "osm-base", maxZoom: 19 }).addTo(baseTileGroup);
+        } else if (type === "satellite") {
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(baseTileGroup);
+          L.tileLayer("https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19 }).addTo(baseTileGroup);
+        } else if (type === "hybrid") {
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(baseTileGroup);
+          L.tileLayer("https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19 }).addTo(baseTileGroup);
+          L.tileLayer("https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19, opacity: 0.96 }).addTo(baseTileGroup);
+        } else if (type === "terrain") {
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(baseTileGroup);
+          L.tileLayer("https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19 }).addTo(baseTileGroup);
+          L.tileLayer("https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19 }).addTo(baseTileGroup);
+        }
+      }
+      document.querySelectorAll("[data-maptype]").forEach(btn => btn.classList.toggle("active", btn.dataset.maptype === type));
+      const mBtn = document.getElementById("mapTypeBtn");
+      if (mBtn) mBtn.classList.toggle("active", type !== "standard");
+    }
 
     function esc(s) {
       return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -555,11 +640,16 @@
     function initMap() {
       map = L.map("map", { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 10, maxZoom: 19 });
       canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+      baseTileGroup = L.layerGroup().addTo(map);
+      setMapType(mapType);
       allSpotsLayer = L.layerGroup().addTo(map);
       highlightLayer = L.layerGroup().addTo(map);
       map.fitBounds(HK_BOUNDS, { padding: [18, 18] });
       map.on("zoomend", drawAllSpots);
+      map.on("click", () => {
+        const pop = document.getElementById("mapTypePopover");
+        if (pop) pop.classList.remove("open");
+      });
 
       // Keep Leaflet's internal viewport height synced whenever bottom sheet grows/shrinks!
       const wrapEl = document.querySelector(".map-wrap");
@@ -962,6 +1052,27 @@
       inputEl.value = h.name; updateClearBtn();
       selectDestination(h, prefs.autoNav);
     }));
+
+    // Google Maps-style Map Type Selector events
+    const mtPop = document.getElementById("mapTypePopover");
+    document.getElementById("mapTypeBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      mtPop.classList.toggle("open");
+    });
+    mtPop.querySelectorAll("[data-maptype]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setMapType(btn.dataset.maptype);
+        mtPop.classList.remove("open");
+        showToast(`地圖類型：${MAP_TYPE_NAMES[btn.dataset.maptype]}`);
+      });
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#mapTypePopover") && !e.target.closest("#mapTypeBtn")) mtPop.classList.remove("open");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") mtPop.classList.remove("open");
+    });
 
     // ============ BOOT ============
     async function boot() {
