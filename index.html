@@ -523,6 +523,35 @@
         </div>`;
     }
 
+    const POPUP_OPTS = {
+      autoPan: true,
+      autoPanPaddingTopLeft: [16, 56],
+      autoPanPaddingBottomRight: [16, 24],
+      maxWidth: 250
+    };
+
+    function collapseExpandedPanels() {
+      let changed = false;
+      if (showMore) {
+        showMore = false;
+        const moreBox = document.getElementById("moreSpotsList");
+        const moreBtn = document.getElementById("toggleMoreBtn");
+        if (moreBox) moreBox.classList.remove("open");
+        if (moreBtn) moreBtn.textContent = "睇多 5 個 ▾";
+        changed = true;
+      }
+      const dr = document.getElementById("optsDrawer");
+      if (window.innerWidth < 960 && dr && dr.classList.contains("open")) {
+        dr.classList.remove("open");
+        document.getElementById("optsBtn").textContent = "熱門 / 設定 ▴";
+        changed = true;
+      }
+      if (changed && map) {
+        map.invalidateSize({ animate: false });
+      }
+      return changed;
+    }
+
     function initMap() {
       map = L.map("map", { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 10, maxZoom: 19 });
       canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
@@ -531,6 +560,27 @@
       highlightLayer = L.layerGroup().addTo(map);
       map.fitBounds(HK_BOUNDS, { padding: [18, 18] });
       map.on("zoomend", drawAllSpots);
+
+      // Keep Leaflet's internal viewport height synced whenever bottom sheet grows/shrinks!
+      const wrapEl = document.querySelector(".map-wrap");
+      if (wrapEl && typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(() => {
+          if (map) map.invalidateSize({ animate: false });
+        }).observe(wrapEl);
+      }
+
+      // If user taps any pin/dot while bottom drawer is expanded on mobile, collapse drawer so popup is NEVER covered!
+      map.on("popupopen", (ev) => {
+        if (window.innerWidth < 960 && collapseExpandedPanels()) {
+          const ll = ev.popup.getLatLng();
+          if (ll) {
+            requestAnimationFrame(() => {
+              map.invalidateSize({ animate: false });
+              map.panTo(ll, { animate: true });
+            });
+          }
+        }
+      });
     }
 
     function drawAllSpots() {
@@ -561,7 +611,10 @@
           color: "#0f172a",
           weight: z <= 11 ? 0.8 : 1.4,
           fillOpacity: z <= 11 ? 0.86 : 0.82
-        }).bindPopup(() => spotPopupHtml(s, "")).addTo(allSpotsLayer);
+        }).bindPopup(() => {
+          const dTxt = currentDest ? fmtDist(haversine(currentDest.lat, currentDest.lon, s.lat, s.lon)) : "";
+          return spotPopupHtml(s, dTxt);
+        }, POPUP_OPTS).addTo(allSpotsLayer);
       }
 
       document.getElementById("mapStatText").textContent = isFavMode
@@ -586,7 +639,12 @@
       document.getElementById("resultPanel").style.display = "none";
       document.getElementById("modeFavBtn").classList.remove("active");
       savePrefs();
-      map.fitBounds(HK_BOUNDS, { padding: [20, 20] });
+      requestAnimationFrame(() => {
+        if (map) {
+          map.invalidateSize({ animate: false });
+          map.fitBounds(HK_BOUNDS, { padding: [20, 20] });
+        }
+      });
     }
 
     // ============ SEARCH & NEAREST RESULT ============
@@ -749,11 +807,11 @@
         moreBox.classList.remove("open");
       }
 
-      // Highlight destination + top 5 pins on map
+      // Highlight destination + top 6 pins on map
       L.marker([currentDest.lat, currentDest.lon], {
         zIndexOffset: 600,
         icon: L.divIcon({ className: "", html: `<div class="dest-pin"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] })
-      }).bindPopup(`<strong>目的地</strong><br/>${esc(currentDest.name)}`).addTo(highlightLayer);
+      }).bindPopup(`<strong>目的地</strong><br/>${esc(currentDest.name)}`, POPUP_OPTS).addTo(highlightLayer);
 
       routeLine = L.polyline([[currentDest.lat, currentDest.lon], [best.lat, best.lon]], {
         color: "#22c55e", weight: 3.5, dashArray: "6 6", opacity: 0.92
@@ -764,13 +822,18 @@
         L.marker([s.lat, s.lon], {
           zIndexOffset: isBest ? 900 : 700,
           icon: L.divIcon({ className: "", html: `<div class="spot-pin ${isBest ? "best" : ""}" style="width:${sz}px;height:${sz}px;">${s.cap}</div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] })
-        }).bindPopup(() => spotPopupHtml(s, fmtDist(s.dist))).addTo(highlightLayer);
+        }).bindPopup(() => spotPopupHtml(s, fmtDist(s.dist)), POPUP_OPTS).addTo(highlightLayer);
       });
       document.getElementById("bestLegendPill").style.display = "inline-flex";
 
       const bounds = L.latLngBounds([[currentDest.lat, currentDest.lon], [best.lat, best.lon]]);
       ranked.slice(1, 4).forEach(s => bounds.extend([s.lat, s.lon]));
-      map.fitBounds(bounds, { padding: [52, 52], maxZoom: 17 });
+      requestAnimationFrame(() => {
+        if (map) {
+          map.invalidateSize({ animate: false });
+          map.fitBounds(bounds, { paddingTopLeft: [46, 60], paddingBottomRight: [46, 46], maxZoom: 17 });
+        }
+      });
 
       if (triggerAutoNav) {
         showToast(`最近：${best.chi}（${fmtDist(best.dist)}），開啟導航…`);
@@ -781,8 +844,13 @@
     window.__focusSpot = function (id) {
       const s = allSpots.find(x => x.id === id);
       if (!s || !map) return;
-      map.setView([s.lat, s.lon], 18, { animate: true });
-      L.popup().setLatLng([s.lat, s.lon]).setContent(spotPopupHtml(s, "")).openOn(map);
+      collapseExpandedPanels();
+      const dTxt = currentDest ? fmtDist(haversine(currentDest.lat, currentDest.lon, s.lat, s.lon)) : "";
+      requestAnimationFrame(() => {
+        map.invalidateSize({ animate: false });
+        map.setView([s.lat, s.lon], Math.max(map.getZoom(), 17), { animate: false });
+        L.popup(POPUP_OPTS).setLatLng([s.lat, s.lon]).setContent(spotPopupHtml(s, dTxt)).openOn(map);
+      });
     };
     window.__toggleFavById = function (id) {
       const s = allSpots.find(x => x.id === id);
@@ -860,12 +928,15 @@
     document.getElementById("zoomOutBtn").addEventListener("click", () => map && map.zoomOut());
     document.getElementById("toggleMoreBtn").addEventListener("click", () => {
       showMore = !showMore;
-      renderResults(false);
+      document.getElementById("moreSpotsList").classList.toggle("open", showMore);
+      document.getElementById("toggleMoreBtn").textContent = showMore ? "收起 ▴" : "睇多 5 個 ▾";
+      requestAnimationFrame(() => map && map.invalidateSize({ animate: false }));
     });
     document.getElementById("optsBtn").addEventListener("click", () => {
       const dr = document.getElementById("optsDrawer");
       const open = dr.classList.toggle("open");
       document.getElementById("optsBtn").textContent = open ? "收起 ▾" : "熱門 / 設定 ▴";
+      requestAnimationFrame(() => map && map.invalidateSize({ animate: false }));
     });
 
     const autoToggle = document.getElementById("autoNavToggle");

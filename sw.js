@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hk-moto-parking-v5';
+const CACHE_NAME = 'hk-moto-parking-v6';
 const ASSETS = [
   './',
   './index.html',
