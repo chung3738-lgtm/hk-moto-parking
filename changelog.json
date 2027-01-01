@@ -1,1 +1,61 @@
-[]
+[
+  {
+    "date": "2027-01-01",
+    "totalBays": 13234,
+    "deltaBays": 55,
+    "addedBays": 2520,
+    "removedBays": 2465,
+    "addedStreets": [
+      {
+        "street": "裕東路",
+        "diff": 60
+      },
+      {
+        "street": "裕東路",
+        "diff": 60
+      },
+      {
+        "street": "青敬路",
+        "diff": 51
+      },
+      {
+        "street": "担杆山路",
+        "diff": 48
+      },
+      {
+        "street": "担杆山路",
+        "diff": 48
+      },
+      {
+        "street": "通州街",
+        "diff": 44
+      }
+    ],
+    "removedStreets": [
+      {
+        "street": "裕東路",
+        "diff": 120
+      },
+      {
+        "street": "担杆山路",
+        "diff": 96
+      },
+      {
+        "street": "通州街",
+        "diff": 87
+      },
+      {
+        "street": "龍澤路",
+        "diff": 74
+      },
+      {
+        "street": "愛丁堡廣場",
+        "diff": 70
+      },
+      {
+        "street": "青敬路",
+        "diff": 66
+      }
+    ]
+  }
+]

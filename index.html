@@ -592,14 +592,22 @@
     }
 
     // ============ ALL-HK CANVAS MAP ============
+    function capLabel(s) {
+      if (s.cap > 0) return `${s.cap} 個電單車位`;
+      return s.src === "osm" ? "電單車位（社區標註，未標數）" : "電單車位";
+    }
+    function capShort(s) {
+      return s.cap > 0 ? `${s.cap} 個位` : "位數未標";
+    }
     function spotPopupHtml(s, distTxt) {
       const isFav = prefs.favs.includes(spotKey(s));
+      const isOsm = s.src === "osm";
       return `
-        <div style="min-width:185px;line-height:1.45;font-size:12.5px;font-family:inherit;">
-          <strong style="font-size:14px;">${esc(s.chi)}</strong><br/>
+        <div style="min-width:190px;line-height:1.45;font-size:12.5px;font-family:inherit;">
+          <strong style="font-size:14px;">${esc(s.chi)}</strong>${isOsm ? ` <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-weight:800;vertical-align:middle;">社區補充</span>` : ""}<br/>
           <span style="color:#64748b;font-size:11.5px;">${esc(s.eng)}</span><br/>
-          <span style="font-weight:800;font-size:12.5px;color:#d97706;">${s.cap} 個電單車位</span>${distTxt ? ` · ${distTxt}` : ""}
-          ${s.rem ? `<div style="color:#dc2626;font-size:11px;margin-top:2px;">⚠ ${esc(s.rem)}</div>` : ""}
+          <span style="font-weight:800;font-size:12.5px;color:${isOsm ? "#0284c7" : "#d97706"};">${capLabel(s)}</span>${distTxt ? ` · ${distTxt}` : ""}
+          ${s.rem ? `<div style="color:${isOsm ? "#475569" : "#dc2626"};font-size:11px;margin-top:2px;">${isOsm ? "ℹ️" : "⚠"} ${esc(s.rem)}</div>` : ""}
           <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
             <a href="${gmapsNavUrl(s.lat, s.lon)}" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;padding:6px 10px;border-radius:7px;font-weight:800;font-size:12px;">Google 導航 →</a>
             <a href="${gmapsStreetViewUrl(s.lat, s.lon)}" target="_blank" rel="noopener" style="background:#e2e8f0;color:#0f172a;padding:6px 8px;border-radius:7px;font-weight:700;font-size:12px;">街景</a>
@@ -612,7 +620,7 @@
       autoPan: true,
       autoPanPaddingTopLeft: [16, 56],
       autoPanPaddingBottomRight: [16, 24],
-      maxWidth: 250
+      maxWidth: 260
     };
 
     function collapseExpandedPanels() {
@@ -685,22 +693,24 @@
       for (let i = 0; i < allSpots.length; i++) {
         const s = allSpots[i];
         if (isFavMode && !favSet.has(spotKey(s))) continue;
-        if (!isFavMode && s.cap < minCap) continue;
+        if (!isFavMode && minCap > 0 && s.cap < minCap) continue;
         shownCount++;
-        shownBays += s.cap;
+        shownBays += (s.cap || 0);
 
         let r;
         if (z <= 11) r = s.cap >= 25 ? 5 : (s.cap >= 12 ? 4 : 3);
         else if (z <= 13) r = s.cap >= 25 ? 6.5 : (s.cap >= 12 ? 5.2 : 4);
-        else r = s.cap >= 25 ? 8.5 : (s.cap >= 12 ? 7 : 5.5);
+        else if (z <= 15) r = s.cap >= 25 ? 8 : (s.cap >= 12 ? 6.5 : 5.5);
+        else r = s.cap >= 25 ? 9.5 : (s.cap >= 12 ? 8 : 6.8);
 
+        const fillCol = isFavMode ? "#22c55e" : (s.src === "osm" ? "#0284c7" : (s.cap >= 20 ? "#ea580c" : "#f59e0b"));
         L.circleMarker([s.lat, s.lon], {
           renderer: canvasRenderer,
           radius: r,
-          fillColor: isFavMode ? "#22c55e" : (s.cap >= 20 ? "#ea580c" : "#f59e0b"),
-          color: "#0f172a",
-          weight: z <= 11 ? 0.8 : 1.4,
-          fillOpacity: z <= 11 ? 0.86 : 0.82
+          fillColor: fillCol,
+          color: s.src === "osm" ? "#ffffff" : "#0f172a",
+          weight: z <= 11 ? 0.8 : 1.5,
+          fillOpacity: z <= 11 ? 0.88 : 0.86
         }).bindPopup(() => {
           const dTxt = currentDest ? fmtDist(haversine(currentDest.lat, currentDest.lon, s.lat, s.lon)) : "";
           return spotPopupHtml(s, dTxt);
@@ -709,7 +719,7 @@
 
       document.getElementById("mapStatText").textContent = isFavMode
         ? `已收藏 ${shownCount} 組骨位`
-        : `全港 ${shownCount} 組 · ${shownBays.toLocaleString()} 位`;
+        : `全港 ${shownCount.toLocaleString()} 組 · ${shownBays.toLocaleString()} 位`;
     }
 
     function clearHighlights() {
@@ -838,7 +848,7 @@
 
       // Search mode: show ONLY #1 nearest spot + optional "+5" toggle
       const ranked = allSpots
-        .filter(s => s.cap >= minCap)
+        .filter(s => minCap === 0 || s.cap >= minCap)
         .map(s => ({ ...s, dist: haversine(currentDest.lat, currentDest.lon, s.lat, s.lon) }))
         .sort((a, b) => a.dist - b.dist);
       lastRanked = ranked;
@@ -867,8 +877,9 @@
           </div>
           <div class="badge-row">
             <span class="badge badge-top">#1 最近</span>
-            <span class="badge badge-cap">${best.cap} 個位</span>
-            ${best.rem ? `<span class="badge badge-warn">⚠ ${esc(best.rem)}</span>` : ""}
+            <span class="badge badge-cap">${capShort(best)}</span>
+            ${best.src === "osm" ? `<span class="badge" style="background:rgba(2,132,199,0.14);color:#0284c7;">社區補充</span>` : ""}
+            ${best.rem ? `<span class="badge badge-warn">${best.src === "osm" ? "ℹ️" : "⚠"} ${esc(best.rem)}</span>` : ""}
           </div>
           <div class="act-grid">
             <a href="${gmapsNavUrl(best.lat, best.lon)}" target="_blank" rel="noopener" class="btn-nav">Google Maps 導航 →</a>
@@ -888,7 +899,7 @@
           <div class="mini-spot" onclick="window.__focusSpot(${s.id})">
             <div class="mini-spot-left">
               <div class="mini-spot-name">#${idx + 2} ${esc(s.chi)}</div>
-              <div class="mini-spot-meta">${fmtDist(s.dist)} · ${s.cap} 個位</div>
+              <div class="mini-spot-meta">${fmtDist(s.dist)} · ${capShort(s)}${s.src === "osm" ? " · 社區" : ""}</div>
             </div>
             <a class="mini-spot-go" href="${gmapsNavUrl(s.lat, s.lon)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">導航</a>
           </div>`).join("");
@@ -909,9 +920,10 @@
 
       ranked.slice(0, 6).forEach((s, idx) => {
         const isBest = idx === 0, sz = isBest ? 34 : 26;
+        const pinTxt = s.cap > 0 ? s.cap : "P";
         L.marker([s.lat, s.lon], {
           zIndexOffset: isBest ? 900 : 700,
-          icon: L.divIcon({ className: "", html: `<div class="spot-pin ${isBest ? "best" : ""}" style="width:${sz}px;height:${sz}px;">${s.cap}</div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] })
+          icon: L.divIcon({ className: "", html: `<div class="spot-pin ${isBest ? "best" : ""}" style="width:${sz}px;height:${sz}px;${!isBest && s.src === "osm" ? "background:#0284c7;color:#fff;border-color:#fff;" : ""}">${pinTxt}</div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] })
         }).bindPopup(() => spotPopupHtml(s, fmtDist(s.dist)), POPUP_OPTS).addTo(highlightLayer);
       });
       document.getElementById("bestLegendPill").style.display = "inline-flex";
@@ -1082,7 +1094,7 @@
         const resp = await fetch("./spots.json");
         const data = await resp.json();
         totalBays = data.totalBays || 13179;
-        allSpots = data.spots.map((arr, idx) => ({ id: idx, lat: arr[0], lon: arr[1], chi: arr[2], eng: arr[3], cap: arr[4], rem: arr[5] || "" }));
+        allSpots = data.spots.map((arr, idx) => ({ id: idx, lat: arr[0], lon: arr[1], chi: arr[2], eng: arr[3], cap: arr[4], rem: arr[5] || "", src: arr[6] || "td" }));
         document.getElementById("updatedDate").textContent = data.updated || "—";
         drawAllSpots();
       } catch (e) {
