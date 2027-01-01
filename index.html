@@ -377,7 +377,7 @@
       <aside class="bottom-panel" id="bottomPanel">
         <!-- Idle clean view on first open -->
         <div class="idle-row" id="idleRow">
-          <div class="idle-msg">點地圖任何 <strong>● 黃點</strong> 導航，或輸入地址搵最近位</div>
+          <div class="idle-msg">點黃點導航，或輸入地址搵位</div>
           <button id="optsBtn" type="button" class="mini-pill">熱門 / 設定 ▴</button>
         </div>
 
@@ -641,7 +641,12 @@
       }));
     }
 
+    let searchSeq = 0;
+
     function selectDestination(dest, triggerAutoNav) {
+      searchSeq++;
+      if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+      document.getElementById("suggestList").style.display = "none";
       currentMode = "search";
       currentDest = dest;
       showMore = false;
@@ -795,18 +800,26 @@
 
     inputEl.addEventListener("input", () => {
       updateClearBtn();
-      if (suggestTimer) clearTimeout(suggestTimer);
+      if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
       const q = inputEl.value.trim();
       if (!q) { document.getElementById("suggestList").style.display = "none"; return; }
-      suggestTimer = setTimeout(async () => renderSuggestions(await geocodeALS(q)), 250);
+      const mySeq = ++searchSeq;
+      suggestTimer = setTimeout(async () => {
+        const res = await geocodeALS(q);
+        if (mySeq === searchSeq) renderSuggestions(res);
+      }, 250);
     });
     clearBtn.addEventListener("click", () => {
+      searchSeq++;
+      if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
       inputEl.value = ""; updateClearBtn();
       document.getElementById("suggestList").style.display = "none";
       inputEl.focus();
     });
 
     async function runSearch() {
+      searchSeq++;
+      if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
       const q = inputEl.value.trim();
       document.getElementById("suggestList").style.display = "none";
       if (!q) { showToast("輸入地址或撳「我附近」"); inputEl.focus(); return; }
