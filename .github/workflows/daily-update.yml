@@ -1,9 +1,9 @@
-name: Daily Update HK Motorcycle Parking Data
+name: Weekly Update HK Motorcycle Parking Data
 
 on:
   schedule:
-    # Run every day at 04:00 HKT (20:00 UTC previous day)
-    - cron: '0 20 * * *'
+    # Run once a week every Sunday at 04:00 HKT (Saturday 20:00 UTC)
+    - cron: '0 20 * * 6'
   workflow_dispatch:
 
 permissions:
