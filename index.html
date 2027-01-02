@@ -129,6 +129,15 @@
     .suggest-name { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .suggest-addr { font-size: 11.5px; color: var(--muted); }
     .suggest-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); flex-shrink: 0; }
+    .suggest-head {
+      padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--subtle);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; font-weight: 800; color: var(--muted);
+    }
+    .suggest-clear-btn {
+      font-size: 11px; font-weight: 700; color: var(--accent); padding: 2px 6px; border-radius: 6px;
+    }
+    .suggest-clear-btn:hover { background: var(--accent-bg); }
 
     /* Map fills almost the ENTIRE screen! */
     .workspace {
@@ -372,7 +381,7 @@
       <div class="topbar-row">
         <div class="search-box" id="searchBox">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--muted);flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="addressInput" type="search" class="search-input" autocomplete="off" placeholder="輸入地址或街道搵最近骨位…" />
+          <input id="addressInput" type="search" class="search-input" autocomplete="off" placeholder="輸入地址、商場或地標（如 AIRSIDE）…" />
           <button id="clearInputBtn" type="button" class="clear-btn" aria-label="清除">×</button>
           <button id="searchNavBtn" type="button" class="go-btn">搵位</button>
           <div id="suggestList" class="suggest-list" role="listbox"></div>
@@ -430,7 +439,7 @@
       <aside class="bottom-panel" id="bottomPanel">
         <!-- Idle clean view on first open -->
         <div class="idle-row" id="idleRow">
-          <div class="idle-msg">點黃點導航，或輸入地址搵位</div>
+          <div class="idle-msg">點黃點導航、搜地點，或長按地圖插針</div>
           <button id="optsBtn" type="button" class="mini-pill">熱門 / 設定 ▴</button>
         </div>
 
@@ -492,30 +501,99 @@
 
     const HK_BOUNDS = [[22.15, 113.82], [22.56, 114.45]];
     const HOTSPOTS = [
-      { name: "旺角朗豪坊", lat: 22.3181, lon: 114.1686 },
-      { name: "銅鑼灣時代廣場", lat: 22.2782, lon: 114.1826 },
-      { name: "尖沙咀海港城", lat: 22.2952, lon: 114.1689 },
-      { name: "中環置地廣場", lat: 22.2809, lon: 114.1583 },
-      { name: "灣仔修頓", lat: 22.2775, lon: 114.1726 },
-      { name: "觀塘 apm", lat: 22.3122, lon: 114.2251 },
-      { name: "荃灣廣場", lat: 22.3709, lon: 114.1113 },
-      { name: "沙田新城市", lat: 22.3818, lon: 114.1886 },
-      { name: "元朗形點", lat: 22.4452, lon: 114.0355 },
-      { name: "屯門市廣場", lat: 22.3931, lon: 113.9766 }
+      { name: "啟德 AIRSIDE", sub: "九龍城區 · 協調道 2 號", tag: "九龍城區", lat: 22.33092, lon: 114.19804 },
+      { name: "啟德體育園", sub: "九龍城區 · 承啟道 38-39 號", tag: "九龍城區", lat: 22.32242, lon: 114.19797 },
+      { name: "旺角朗豪坊", sub: "油尖旺區 · 亞皆老街 8 號", tag: "油尖旺區", lat: 22.31825, lon: 114.16861 },
+      { name: "銅鑼灣時代廣場", sub: "灣仔區 · 勿地臣街 1 號", tag: "灣仔區", lat: 22.27820, lon: 114.18260 },
+      { name: "尖沙咀海港城", sub: "油尖旺區 · 廣東道 3-27 號", tag: "油尖旺區", lat: 22.29520, lon: 114.16890 },
+      { name: "西九 M+ 博物館", sub: "油尖旺區 · 博物館道 38 號", tag: "油尖旺區", lat: 22.30100, lon: 114.15914 },
+      { name: "中環置地廣場", sub: "中西區 · 皇后大道中 15 號", tag: "中西區", lat: 22.28090, lon: 114.15830 },
+      { name: "灣仔修頓", sub: "灣仔區 · 莊士敦道", tag: "灣仔區", lat: 22.27750, lon: 114.17260 },
+      { name: "黃竹坑 THE SOUTHSIDE", sub: "南區 · 香葉道 11 號", tag: "南區", lat: 22.24682, lon: 114.16780 },
+      { name: "觀塘 apm", sub: "觀塘區 · 觀塘道 418 號", tag: "觀塘區", lat: 22.31220, lon: 114.22510 },
+      { name: "大圍圍方", sub: "沙田區 · 車公廟路 18 號", tag: "沙田區", lat: 22.37303, lon: 114.17958 },
+      { name: "沙田新城市廣場", sub: "沙田區 · 沙田正街 18 號", tag: "沙田區", lat: 22.38180, lon: 114.18860 },
+      { name: "荃灣廣場", sub: "荃灣區 · 大壩街 4-30 號", tag: "荃灣區", lat: 22.37090, lon: 114.11130 },
+      { name: "元朗形點 YOHO", sub: "元朗區 · 朗日路 8-9 號", tag: "元朗區", lat: 22.44520, lon: 114.03550 },
+      { name: "屯門市廣場", sub: "屯門區 · 屯順街 1 號", tag: "屯門區", lat: 22.39310, lon: 113.97660 }
+    ];
+
+    // Verified Hong Kong landmarks, new malls, MTR hubs & Cantonese/English aliases (instant & offline-ready)
+    const HK_PLACES = [
+      { name: "啟德 AIRSIDE", sub: "九龍城區 · 協調道 2 號", tag: "地標", lat: 22.33092, lon: 114.19804, aliases: ["airside", "啟德airside", "協調道2號"] },
+      { name: "啟德體育園", sub: "九龍城區 · 承啟道 38-39 號", tag: "地標", lat: 22.32242, lon: 114.19797, aliases: ["kai tak sports park", "ktsp", "啟德主場館", "啟德體藝館", "啟德零售館"] },
+      { name: "港鐵啟德站", sub: "九龍城區 · 屯馬綫", tag: "港鐵", lat: 22.33085, lon: 114.20036, aliases: ["啟德站", "kai tak station", "kai tak mtr"] },
+      { name: "港鐵宋皇臺站", sub: "九龍城區 · 屯馬綫", tag: "港鐵", lat: 22.32616, lon: 114.19192, aliases: ["宋皇臺站", "宋王臺站", "sung wong toi"] },
+      { name: "港鐵土瓜灣站", sub: "九龍城區 · 屯馬綫", tag: "港鐵", lat: 22.31791, lon: 114.18761, aliases: ["土瓜灣站", "to kwa wan", "tkw"] },
+      { name: "西九 M+ 博物館", sub: "油尖旺區 · 西九文化區博物館道 38 號", tag: "地標", lat: 22.30100, lon: 114.15914, aliases: ["m+", "m plus", "m+博物館", "西九文化區", "西九", "west kowloon"] },
+      { name: "黃竹坑 THE SOUTHSIDE", sub: "南區 · 香葉道 11 號", tag: "地標", lat: 22.24682, lon: 114.16780, aliases: ["the southside", "southside", "港島南岸", "黃竹坑"] },
+      { name: "大圍圍方", sub: "沙田區 · 車公廟路 18 號", tag: "地標", lat: 22.37303, lon: 114.17958, aliases: ["圍方", "the wai", "大圍", "大圍站", "tai wai"] },
+      { name: "尖沙咀 K11 MUSEA", sub: "油尖旺區 · 梳士巴利道 18 號", tag: "地標", lat: 22.29428, lon: 114.17477, aliases: ["k11 musea", "k11", "k11人文購物藝術館", "維港文化匯"] },
+      { name: "旺角朗豪坊", sub: "油尖旺區 · 亞皆老街 8 號", tag: "地標", lat: 22.31825, lon: 114.16861, aliases: ["朗豪坊", "langham place", "mk", "mong kok", "旺角", "旺角站"] },
+      { name: "銅鑼灣時代廣場", sub: "灣仔區 · 勿地臣街 1 號", tag: "地標", lat: 22.27820, lon: 114.18260, aliases: ["時代廣場", "times square", "cwb", "causeway bay", "銅鑼灣", "銅鑼灣站"] },
+      { name: "銅鑼灣希慎廣場", sub: "灣仔區 · 軒尼詩道 500 號", tag: "地標", lat: 22.27980, lon: 114.18381, aliases: ["希慎廣場", "希慎", "hysan", "hysan place", "sogo", "崇光"] },
+      { name: "尖沙咀海港城", sub: "油尖旺區 · 廣東道 3-27 號", tag: "地標", lat: 22.29520, lon: 114.16890, aliases: ["海港城", "harbour city", "tst", "tsim sha tsui", "尖沙咀", "尖沙咀站"] },
+      { name: "中環 IFC 國際金融中心", sub: "中西區 · 金融街 8 號", tag: "地標", lat: 22.28463, lon: 114.15805, aliases: ["ifc", "國金", "國際金融中心", "中環", "central", "中環站"] },
+      { name: "中環置地廣場", sub: "中西區 · 皇后大道中 15 號", tag: "地標", lat: 22.28090, lon: 114.15830, aliases: ["置地廣場", "置地", "landmark"] },
+      { name: "金鐘太古廣場", sub: "中西區 · 金鐘道 88 號", tag: "地標", lat: 22.27730, lon: 114.16542, aliases: ["太古廣場", "pacific place", "pp", "金鐘", "admiralty", "金鐘站"] },
+      { name: "灣仔修頓", sub: "灣仔區 · 莊士敦道", tag: "地標", lat: 22.27750, lon: 114.17260, aliases: ["修頓", "southorn", "灣仔", "wc", "wan chai", "灣仔站"] },
+      { name: "港鐵會展站", sub: "灣仔區 · 東鐵綫", tag: "港鐵", lat: 22.28136, lon: 114.17623, aliases: ["會展站", "會展", "hkcec", "exhibition centre"] },
+      { name: "太古城中心", sub: "東區 · 太古城道 18 號", tag: "地標", lat: 22.28591, lon: 114.21680, aliases: ["太古城", "cityplaza", "taikoo", "taikoo shing", "太古站"] },
+      { name: "觀塘 apm", sub: "觀塘區 · 觀塘道 418 號", tag: "地標", lat: 22.31220, lon: 114.22510, aliases: ["apm", "觀塘", "kt", "kwun tong", "觀塘站"] },
+      { name: "九龍灣 MegaBox", sub: "觀塘區 · 宏照道 38 號", tag: "地標", lat: 22.32011, lon: 114.20803, aliases: ["megabox", "九龍灣", "klb", "kowloon bay"] },
+      { name: "九龍灣德福廣場", sub: "觀塘區 · 偉業街 33 號", tag: "地標", lat: 22.32151, lon: 114.21314, aliases: ["德福", "德福廣場", "telford", "telford plaza", "九龍灣站"] },
+      { name: "九龍塘又一城", sub: "深水埗區 · 達之路 80 號", tag: "地標", lat: 22.33705, lon: 114.17486, aliases: ["又一城", "festival walk", "九龍塘", "klt", "九龍塘站"] },
+      { name: "奧海城", sub: "油尖旺區 · 海庭道 18 號", tag: "地標", lat: 22.31719, lon: 114.16250, aliases: ["olympian city", "奧海城二期", "奧運", "奧運站", "大角咀", "tkt"] },
+      { name: "圓方 ELEMENTS", sub: "油尖旺區 · 柯士甸道西 1 號", tag: "地標", lat: 22.30406, lon: 114.16156, aliases: ["圓方", "elements", "九龍站", "西九龍站", "高鐵站"] },
+      { name: "深水埗西九龍中心", sub: "深水埗區 · 欽州街 37K 號", tag: "地標", lat: 22.33120, lon: 114.15987, aliases: ["西九龍中心", "dragon centre", "深水埗", "ssp", "sham shui po", "深水埗站", "黃金", "高登"] },
+      { name: "荃灣廣場", sub: "荃灣區 · 大壩街 4-30 號", tag: "地標", lat: 22.37090, lon: 114.11130, aliases: ["tsuen wan plaza", "荃灣", "tw", "tsuen wan", "荃灣西站"] },
+      { name: "葵芳新都會廣場", sub: "葵青區 · 興芳路 223 號", tag: "地標", lat: 22.35748, lon: 114.12671, aliases: ["新都會", "新都會廣場", "metroplaza", "葵芳", "kf", "葵涌廣場", "葵芳站"] },
+      { name: "青衣城", sub: "葵青區 · 青敬路 33 號", tag: "地標", lat: 22.36005, lon: 114.10694, aliases: ["maritime square", "青衣", "ty", "tsing yi", "青衣站"] },
+      { name: "沙田新城市廣場", sub: "沙田區 · 沙田正街 18 號", tag: "地標", lat: 22.38180, lon: 114.18860, aliases: ["新城市", "新城市廣場", "new town plaza", "沙田", "st", "sha tin", "沙田站"] },
+      { name: "馬鞍山新港城中心", sub: "沙田區 · 鞍祿街 18 號", tag: "地標", lat: 22.42501, lon: 114.22998, aliases: ["新港城", "mostown", "馬鞍山", "mos", "ma on shan"] },
+      { name: "將軍澳 PopCorn", sub: "西貢區 · 唐賢街 9 號", tag: "地標", lat: 22.30802, lon: 114.25921, aliases: ["popcorn", "將軍澳", "tko", "tseung kwan o", "將軍澳站"] },
+      { name: "西貢公眾碼頭", sub: "西貢區 · 西貢市中心", tag: "地標", lat: 22.38152, lon: 114.27534, aliases: ["西貢", "西貢碼頭", "sai kung", "sk"] },
+      { name: "大埔超級城", sub: "大埔區 · 安邦路 8 及 10 號", tag: "地標", lat: 22.45286, lon: 114.17105, aliases: ["tai po mega mall", "大埔", "tp", "tai po"] },
+      { name: "上水廣場", sub: "北區 · 龍琛路 39 號", tag: "地標", lat: 22.50254, lon: 114.12782, aliases: ["landmark north", "上水", "ss", "sheung shui", "上水站"] },
+      { name: "元朗形點 YOHO", sub: "元朗區 · 朗日路 8-9 號", tag: "地標", lat: 22.44520, lon: 114.03550, aliases: ["形點", "yoho", "yoho mall", "元朗", "yl", "yuen long", "元朗站"] },
+      { name: "天水圍 +WOO 嘉湖", sub: "元朗區 · 天恩路 12-18 號", tag: "地標", lat: 22.45766, lon: 114.00255, aliases: ["+woo", "嘉湖", "嘉湖銀座", "天水圍", "tsw", "tin shui wai"] },
+      { name: "屯門市廣場", sub: "屯門區 · 屯順街 1 號", tag: "地標", lat: 22.39310, lon: 113.97660, aliases: ["tmtplaza", "屯門", "tm", "tuen mun", "屯門站"] },
+      { name: "東涌東薈城", sub: "離島區 · 達東路 20 號", tag: "地標", lat: 22.29000, lon: 113.94165, aliases: ["東薈城", "citygate", "東涌", "tc", "tung chung", "東涌站"] },
+      { name: "紅磡香港體育館", sub: "油尖旺區 · 暢運道 9 號", tag: "地標", lat: 22.30146, lon: 114.18205, aliases: ["紅館", "紅磡體育館", "hung hom", "hh", "紅磡", "紅磡站"] },
+      { name: "香港科學園", sub: "沙田區 · 白石角科技大道", tag: "地標", lat: 22.42459, lon: 114.21295, aliases: ["科學園", "science park", "hkstp", "白石角"] },
+      { name: "數碼港", sub: "南區 · 數碼港道 100 號", tag: "地標", lat: 22.25938, lon: 114.13072, aliases: ["cyberport"] },
+      { name: "香港迪士尼樂園", sub: "離島區 · 竹篙灣", tag: "地標", lat: 22.31274, lon: 114.04212, aliases: ["迪士尼", "disney", "disneyland"] }
     ];
 
     const STORAGE_KEY = "hk_moto_parking_v1";
+    const MAX_RECENT = 6;
     function loadPrefs() {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        return { autoNav: !!raw.autoNav, favs: Array.isArray(raw.favs) ? raw.favs : [] };
-      } catch (e) { return { autoNav: false, favs: [] }; }
+        const recent = Array.isArray(raw.recent)
+          ? raw.recent.filter(r => r && typeof r.name === "string" && isFinite(r.lat) && isFinite(r.lon)).slice(0, MAX_RECENT)
+          : [];
+        return { autoNav: !!raw.autoNav, favs: Array.isArray(raw.favs) ? raw.favs : [], recent };
+      } catch (e) { return { autoNav: false, favs: [], recent: [] }; }
     }
     let prefs = loadPrefs();
     function savePrefs() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch (e) {}
       const favBtn = document.getElementById("modeFavBtn");
       favBtn.textContent = prefs.favs.length > 0 && currentMode !== "fav" ? `★${prefs.favs.length}` : (currentMode === "fav" ? "★" : "☆");
+    }
+    function addRecentDest(dest) {
+      if (!dest || dest.skipRecent || !dest.name || !isFinite(dest.lat) || !isFinite(dest.lon)) return;
+      const entry = { name: dest.name, sub: dest.sub || "最近搜尋", lat: dest.lat, lon: dest.lon, tag: dest.tag || "最近" };
+      prefs.recent = [
+        entry,
+        ...prefs.recent.filter(r => r.name !== entry.name && haversine(r.lat, r.lon, entry.lat, entry.lon) > 30)
+      ].slice(0, MAX_RECENT);
+      savePrefs();
+    }
+    function clearRecentDests() {
+      prefs.recent = [];
+      savePrefs();
     }
 
     let allSpots = [];
@@ -526,8 +604,66 @@
     let showMore = false;
     let totalBays = 13179;
 
-    let map = null, baseTileGroup = null, canvasRenderer = null, allSpotsLayer = null, highlightLayer = null, routeLine = null;
+    let map = null, baseTileGroup = null, canvasRenderer = null, allSpotsLayer = null, highlightLayer = null, routeLine = null, destMarker = null;
     let suggestTimer = null;
+    let searchAbort = null;
+    let pinSeq = 0;
+    let lastNominatimAt = 0;
+    const searchCache = new Map();
+
+    // Exact HK1980 Grid (EPSG:2326) <-> WGS84 conversion (Lands Department parameters)
+    function inHK(lat, lon) {
+      return isFinite(lat) && isFinite(lon) && lat >= 22.15 && lat <= 22.56 && lon >= 113.82 && lon <= 114.45;
+    }
+    function hk80ToWgs84(E, N) {
+      const a = 6378388.0, f = 1.0 / 297.0;
+      const e2 = 2 * f - f * f, e4 = e2 * e2, e6 = e4 * e2;
+      const N0 = 819069.80, E0 = 836694.05;
+      const phi0 = (22 + 18 / 60 + 43.68 / 3600) * Math.PI / 180;
+      const lam0 = (114 + 10 / 60 + 42.80 / 3600) * Math.PI / 180;
+      const A0 = 1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256;
+      const A2 = (3 / 8) * (e2 + e4 / 4 + 15 * e6 / 128);
+      const A4 = (15 / 256) * (e4 + 3 * e6 / 4);
+      const A6 = (35 / 3072) * e6;
+      const meridianArc = (phi) => a * (A0 * phi - A2 * Math.sin(2 * phi) + A4 * Math.sin(4 * phi) - A6 * Math.sin(6 * phi));
+      const Mp = (N - N0) + meridianArc(phi0);
+      let phiP = phi0 + (N - N0) / (a * A0);
+      for (let i = 0; i < 6; i++) {
+        const fVal = meridianArc(phiP) - Mp;
+        const fDer = a * (A0 - 2 * A2 * Math.cos(2 * phiP) + 4 * A4 * Math.cos(4 * phiP) - 6 * A6 * Math.cos(6 * phiP));
+        phiP -= fVal / fDer;
+      }
+      const sinP = Math.sin(phiP), cosP = Math.cos(phiP), tanP = Math.tan(phiP);
+      const nuP = a / Math.sqrt(1 - e2 * sinP * sinP);
+      const rhoP = a * (1 - e2) / Math.pow(1 - e2 * sinP * sinP, 1.5);
+      const psiP = nuP / rhoP;
+      const dE = E - E0, t = tanP, t2 = t * t, t4 = t2 * t2;
+      const x = dE / nuP, x2 = x * x, x3 = x2 * x;
+      const phiHK80 = phiP - (t / rhoP) * (dE * x / 2) + (t / rhoP) * (dE * x3 / 24) * (-4 * psiP * psiP + 9 * psiP * (1 - t2) + 12 * t2);
+      const lamHK80 = lam0 + (x / cosP) - (x3 / (6 * cosP)) * (psiP + 2 * t2) + (x3 * x2 / (120 * cosP)) * (-4 * psiP * psiP * psiP * (1 - 6 * t2) + psiP * psiP * (9 - 68 * t2) + 72 * psiP * t2 + 24 * t4);
+      return { lat: phiHK80 * 180 / Math.PI - 5.5 / 3600, lon: lamHK80 * 180 / Math.PI + 8.8 / 3600 };
+    }
+    function wgs84ToHk80(lat, lon) {
+      const a = 6378388.0, f = 1.0 / 297.0;
+      const e2 = 2 * f - f * f, e4 = e2 * e2, e6 = e4 * e2;
+      const N0 = 819069.80, E0 = 836694.05;
+      const phi0 = (22 + 18 / 60 + 43.68 / 3600) * Math.PI / 180;
+      const lam0 = (114 + 10 / 60 + 42.80 / 3600) * Math.PI / 180;
+      const A0 = 1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256;
+      const A2 = (3 / 8) * (e2 + e4 / 4 + 15 * e6 / 128);
+      const A4 = (15 / 256) * (e4 + 3 * e6 / 4);
+      const A6 = (35 / 3072) * e6;
+      const meridianArc = (phi) => a * (A0 * phi - A2 * Math.sin(2 * phi) + A4 * Math.sin(4 * phi) - A6 * Math.sin(6 * phi));
+      const phi = (lat + 5.5 / 3600) * Math.PI / 180;
+      const lam = (lon - 8.8 / 3600) * Math.PI / 180;
+      const sinP = Math.sin(phi), cosP = Math.cos(phi), tanP = Math.tan(phi);
+      const nu = a / Math.sqrt(1 - e2 * sinP * sinP);
+      const rho = a * (1 - e2) / Math.pow(1 - e2 * sinP * sinP, 1.5);
+      const psi = nu / rho, dL = lam - lam0, t2 = tanP * tanP;
+      const N = N0 + (meridianArc(phi) - meridianArc(phi0)) + (dL * dL / 2) * nu * sinP * cosP + (Math.pow(dL, 4) / 24) * nu * sinP * Math.pow(cosP, 3) * (4 * psi * psi + psi - t2);
+      const E = E0 + dL * nu * cosP + (Math.pow(dL, 3) / 6) * nu * Math.pow(cosP, 3) * (psi - t2) + (Math.pow(dL, 5) / 120) * nu * Math.pow(cosP, 5) * (4 * psi * psi * psi * (1 - 6 * t2) + psi * psi * (1 + 8 * t2) - 2 * psi * t2 + t2 * t2);
+      return { x: E, y: N };
+    }
 
     let mapType = "standard";
     try {
@@ -679,6 +815,8 @@
           }
         }
       });
+
+      initMapLongPress();
     }
 
     function drawAllSpots() {
@@ -724,6 +862,7 @@
 
     function clearHighlights() {
       highlightLayer.clearLayers();
+      destMarker = null;
       if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
       document.getElementById("bestLegendPill").style.display = "none";
     }
@@ -747,49 +886,434 @@
       });
     }
 
-    // ============ SEARCH & NEAREST RESULT ============
-    async function geocodeALS(query) {
+    // ============ MULTI-SOURCE HYBRID SEARCH & LONG-PRESS PIN ============
+    function normQuery(s) {
+      return String(s || "").trim().toLowerCase().replace(/[\s\-_'’.,·()（）]+/g, "");
+    }
+    function cleanSpaces(s) {
+      return String(s || "").replace(/\s+/g, " ").trim();
+    }
+    function isNoiseEntry(nameZh, nameEn, query) {
+      const ql = query.toLowerCase();
+      if (/aed|除顫|心臟|defib|公廁|廁所|toilet|郵箱|post\s*box|wi-?fi|熱點/.test(ql)) return false;
+      const combined = `${nameZh || ""} ${nameEn || ""}`;
+      return /自動心臟除顫器|Automated External Defibrillator|Posting Box|郵箱|Public Toilet|公廁|Wi-?Fi\.?HK|熱點位置/i.test(combined);
+    }
+    function scoreNameMatch(q, names, baseScore) {
+      const nq = normQuery(q);
+      if (!nq) return 0;
+      let best = 0;
+      for (const raw of names) {
+        if (!raw) continue;
+        const nr = normQuery(raw);
+        if (!nr) continue;
+        if (nr === nq) best = Math.max(best, baseScore + 32);
+        else if (nr.startsWith(nq)) best = Math.max(best, baseScore + 20);
+        else if (nq.length >= 2 && nr.includes(nq)) best = Math.max(best, baseScore + 12);
+        else if (nr.length >= 2 && nq.includes(nr)) best = Math.max(best, baseScore + 6);
+      }
+      return best;
+    }
+
+    function searchLocal(query) {
+      const q = query.trim();
+      const nq = normQuery(q);
+      const isAscii = /^[\x00-\x7F]+$/.test(nq);
+      const out = [];
+
+      for (const p of HK_PLACES) {
+        const allNames = [p.name, ...(p.aliases || [])];
+        let best = 0;
+        for (const raw of allNames) {
+          const nr = normQuery(raw);
+          if (!nr) continue;
+          if (nr === nq) { best = Math.max(best, 98); }
+          else if (nr.startsWith(nq) && (!isAscii || nq.length >= 2)) { best = Math.max(best, 84); }
+          else if (nr.includes(nq) && (!isAscii || nq.length >= 2)) { best = Math.max(best, 74); }
+          else if (nq.includes(nr) && nr.length >= 2 && !isAscii) { best = Math.max(best, 70); }
+        }
+        if (best > 0) {
+          out.push({ name: p.name, sub: p.sub, lat: p.lat, lon: p.lon, tag: p.tag, score: best, src: "local" });
+        }
+      }
+
+      const ql = q.toLowerCase(), seen = new Set();
+      for (const s of allSpots) {
+        if (!s.chi && !s.eng) continue;
+        const exact = normQuery(s.chi) === nq || normQuery(s.eng) === nq;
+        const match = exact || (s.chi && s.chi.includes(q)) || ((!isAscii || nq.length >= 2) && s.eng && s.eng.toLowerCase().includes(ql));
+        if (match && !seen.has(s.chi)) {
+          seen.add(s.chi);
+          out.push({
+            name: s.chi,
+            sub: `${s.eng}${s.cap > 0 ? ` · ${s.cap} 個位` : ""}`,
+            lat: s.lat, lon: s.lon, tag: "骨位街",
+            score: exact ? 82 : 64, src: "spot"
+          });
+          if (seen.size >= 6) break;
+        }
+      }
+      return out;
+    }
+
+    async function geocodeMapGov(query, signal) {
       const q = query.trim(); if (!q) return [];
       const results = [];
       try {
-        const resp = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(q)}&n=6`, { headers: { Accept: "application/json" } });
+        const resp = await fetch(`https://www.map.gov.hk/gs/api/v1.0.0/locationSearch?q=${encodeURIComponent(q)}`, { signal });
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        if (!Array.isArray(data)) return [];
+        let kept = 0;
+        for (let i = 0; i < data.length && kept < 12; i++) {
+          const it = data[i];
+          const nameZh = cleanSpaces(it.nameZH || "");
+          const nameEn = cleanSpaces(it.nameEN || "");
+          if (isNoiseEntry(nameZh, nameEn, q)) continue;
+          const x = Number(it.x), y = Number(it.y);
+          if (!isFinite(x) || !isFinite(y)) continue;
+          const { lat, lon } = hk80ToWgs84(x, y);
+          if (!inHK(lat, lon)) continue;
+          const addrZh = cleanSpaces(it.addressZH || "");
+          const addrEn = cleanSpaces(it.addressEN || "");
+          const distZh = cleanSpaces(it.districtZH || "");
+          const isFormer = /前稱|Former\s*Name/i.test(nameZh + " " + nameEn);
+          const zhUsable = nameZh && !/^[（(]?前稱[）)]?$/.test(nameZh);
+          const title = (zhUsable ? nameZh : "") || nameEn || addrZh || q;
+          let score = scoreNameMatch(q, [zhUsable ? nameZh : "", nameEn], 64);
+          if (!score) score = Math.max(46, 62 - kept * 2);
+          // Demote interior shop/office/floor entries and former names when a top-level building matches
+          if (/(號鋪|號舖|樓|室|Shop|Floor|Unit|Rm\s)/i.test(addrZh + " " + title) && !/(樓|室|鋪|舖|floor|shop)/i.test(q)) {
+            score -= 10;
+          }
+          if (isFormer) score -= 12;
+          if (/進出口|Access/i.test(title) && !/(出口|exit|access)/i.test(q)) {
+            score -= 4;
+          }
+          // Generic addressless area names (e.g. "啟德") should not force-lock over specific landmarks
+          if (!addrZh && !addrEn && score > 86) {
+            score = 86;
+          }
+          const subParts = [distZh, addrZh && addrZh !== title ? addrZh : (addrEn && addrEn !== title ? addrEn : "")].filter(Boolean);
+          results.push({
+            name: title,
+            sub: subParts.join(" · ") || "香港地點",
+            lat, lon,
+            tag: distZh || "地標",
+            score,
+            src: "mapgov"
+          });
+          kept++;
+        }
+      } catch (e) {}
+      return results;
+    }
+
+    async function geocodeALS(query, signal) {
+      const q = query.trim(); if (!q) return [];
+      const results = [];
+      try {
+        const resp = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(q)}&n=6`, {
+          headers: { Accept: "application/json" },
+          signal
+        });
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        const items = data.SuggestedAddress || [];
+        for (let i = 0; i < items.length; i++) {
+          const pa = items[i].Address && items[i].Address.PremisesAddress;
+          if (!pa || !pa.GeospatialInformation) continue;
+          const lat = parseFloat(pa.GeospatialInformation.Latitude);
+          const lon = parseFloat(pa.GeospatialInformation.Longitude);
+          if (!inHK(lat, lon)) continue;
+          const chi = pa.ChiPremisesAddress || {};
+          const eng = pa.EngPremisesAddress || {};
+          const st = (chi.ChiStreet && chi.ChiStreet.StreetName) || "";
+          const no = (chi.ChiStreet && chi.ChiStreet.BuildingNoFrom) ? `${chi.ChiStreet.BuildingNoFrom}號` : "";
+          const est = (chi.ChiEstate && chi.ChiEstate.EstateName) || "";
+          const dist = (chi.ChiDistrict && chi.ChiDistrict.DcDistrict) || "";
+          const engBld = eng.BuildingName || "";
+          const engSt = (eng.EngStreet && eng.EngStreet.StreetName) || "";
+          const title = cleanSpaces(chi.BuildingName || est || (st + no) || engBld || engSt || q);
+          let score = scoreNameMatch(q, [chi.BuildingName, engBld, est, st + no, st, engSt], 60);
+          if (!score) score = Math.max(42, 56 - i * 2);
+          results.push({
+            name: title,
+            sub: [dist, st && (chi.BuildingName || est) ? (st + no) : ""].filter(Boolean).join(" · ") || "香港地址",
+            lat, lon,
+            tag: dist || "地址",
+            score,
+            src: "als"
+          });
+        }
+      } catch (e) {}
+      return results;
+    }
+
+    async function geocodeNominatim(query, signal) {
+      const q = query.trim(); if (!q) return [];
+      const now = Date.now();
+      if (now - lastNominatimAt < 1100) return [];
+      lastNominatimAt = now;
+      const results = [];
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&viewbox=113.82,22.56,114.45,22.15&bounded=1&format=json&limit=5&accept-language=zh-HK&addressdetails=1`;
+        const resp = await fetch(url, { headers: { Accept: "application/json" }, signal });
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        if (!Array.isArray(data)) return [];
+        for (let i = 0; i < data.length; i++) {
+          const it = data[i];
+          const lat = parseFloat(it.lat), lon = parseFloat(it.lon);
+          if (!inHK(lat, lon)) continue;
+          const ad = it.address || {};
+          const rawName = cleanSpaces(it.name || (it.display_name || "").split(",")[0] || q);
+          const dist = ad.city_district || ad.borough || ad.suburb || ad.county || "";
+          const road = [ad.road, ad.house_number ? `${ad.house_number}號` : ""].filter(Boolean).join(" ");
+          let score = scoreNameMatch(q, [rawName, it.display_name], 62);
+          if (!score) score = Math.max(48, 60 - i * 2);
+          results.push({
+            name: rawName,
+            sub: [dist, road && road !== rawName ? road : ""].filter(Boolean).join(" · ") || "香港地點 (OSM)",
+            lat, lon,
+            tag: dist || "地標",
+            score,
+            src: "osm"
+          });
+        }
+      } catch (e) {}
+      return results;
+    }
+
+    function mergeSearchResults(lists) {
+      const srcRank = { local: 5, mapgov: 4, als: 3, osm: 2, spot: 1 };
+      const all = lists.flat().filter(r => r && r.name && inHK(r.lat, r.lon));
+      all.sort((a, b) => (b.score - a.score) || ((srcRank[b.src] || 0) - (srcRank[a.src] || 0)));
+      const dedup = [];
+      for (const r of all) {
+        const nr = normQuery(r.name);
+        const dup = dedup.some(x => {
+          const d = haversine(x.lat, x.lon, r.lat, r.lon);
+          const nx = normQuery(x.name);
+          if (d < 40 && (nx === nr || nx.includes(nr) || nr.includes(nx))) return true;
+          if (d < 120 && nx === nr) return true;
+          return false;
+        });
+        if (!dup) dedup.push(r);
+        if (dedup.length >= 8) break;
+      }
+      return dedup;
+    }
+
+    async function searchDestinations(query, opts) {
+      const q = query.trim(); if (!q) return [];
+      const allowNominatim = !!(opts && opts.allowNominatim);
+      const signal = opts && opts.signal;
+      const baseKey = normQuery(q);
+      const cacheKey = `${baseKey}|${allowNominatim ? "1" : "0"}`;
+      if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
+      if (allowNominatim && searchCache.has(`${baseKey}|0`)) {
+        const cached = searchCache.get(`${baseKey}|0`);
+        if (cached.length && cached[0].score >= 80) return cached;
+      }
+
+      const localRes = searchLocal(q);
+      const [mapGovRes, alsRes] = await Promise.all([
+        geocodeMapGov(q, signal),
+        geocodeALS(q, signal)
+      ]);
+      if (signal && signal.aborted) return [];
+
+      let merged = mergeSearchResults([localRes, mapGovRes, alsRes]);
+      const topScore = merged.length ? merged[0].score : 0;
+
+      // Fallback to OSM Nominatim only when results are missing or weak, keeping request volume well within rate limits
+      if (allowNominatim && (!merged.length || topScore < 80)) {
+        const nomRes = await geocodeNominatim(q, signal);
+        if (signal && signal.aborted) return [];
+        if (nomRes.length) merged = mergeSearchResults([merged, nomRes]);
+      }
+
+      if (searchCache.size > 60) searchCache.clear();
+      searchCache.set(cacheKey, merged);
+      return merged;
+    }
+
+    function isHighConfidenceMatch(res) {
+      if (!res || !res.length) return false;
+      if (res.length === 1) return true;
+      if (res[0].score >= 90) return true;
+      if (res[0].score >= 82 && (res[0].score - res[1].score) >= 10) return true;
+      return false;
+    }
+
+    async function reverseGeocodeHK(lat, lon) {
+      // 1. Try Lands Department GeoInfo Map /identify (HK1980)
+      try {
+        const { x, y } = wgs84ToHk80(lat, lon);
+        const resp = await fetch(`https://www.map.gov.hk/gs/api/v1.0.0/identify?x=${x.toFixed(1)}&y=${y.toFixed(1)}&lang=zh`);
         if (resp.ok) {
           const data = await resp.json();
-          for (const item of (data.SuggestedAddress || [])) {
-            const pa = item.Address && item.Address.PremisesAddress;
-            if (!pa || !pa.GeospatialInformation) continue;
-            const lat = parseFloat(pa.GeospatialInformation.Latitude), lon = parseFloat(pa.GeospatialInformation.Longitude);
-            if (!isFinite(lat) || !isFinite(lon)) continue;
-            const chi = pa.ChiPremisesAddress || {};
-            const st = (chi.ChiStreet && chi.ChiStreet.StreetName) || "";
-            const no = (chi.ChiStreet && chi.ChiStreet.BuildingNoFrom) ? `${chi.ChiStreet.BuildingNoFrom}號` : "";
-            const dist = (chi.ChiDistrict && chi.ChiDistrict.DcDistrict) || "";
-            const title = chi.BuildingName || (chi.ChiEstate && chi.ChiEstate.EstateName) || (st + no) || q;
-            results.push({ name: title, sub: [dist, st && chi.BuildingName ? (st + no) : ""].filter(Boolean).join(" · ") || "香港地址", lat, lon, tag: dist || "地址" });
+          const candidates = [];
+          for (const res of (data.results || [])) {
+            if (res.type !== "ADDRESS") continue;
+            for (const info of (res.addressInfo || [])) {
+              const cn = cleanSpaces(info.cname || "");
+              const en = cleanSpaces(info.ename || "");
+              const ca = cleanSpaces(info.caddress || "");
+              const ea = cleanSpaces(info.eaddress || "");
+              if (isNoiseEntry(cn, en, "")) continue;
+              const label = cn || en || ca || ea;
+              if (label) candidates.push({ label, ca });
+            }
+          }
+          if (candidates.length) {
+            const first = candidates[0];
+            return first.ca && first.ca !== first.label && first.label.length < 18
+              ? `${first.label}（${first.ca}）`
+              : first.label;
           }
         }
       } catch (e) {}
-      const dedup = [];
-      for (const r of results) if (!dedup.some(x => x.name === r.name && haversine(x.lat, x.lon, r.lat, r.lon) < 40)) dedup.push(r);
-      const ql = q.toLowerCase(), seen = new Set();
-      for (const s of allSpots) {
-        if ((s.chi.includes(q) || s.eng.toLowerCase().includes(ql)) && !seen.has(s.chi) && dedup.length < 10) {
-          seen.add(s.chi);
-          dedup.push({ name: s.chi, sub: `${s.eng} · ${s.cap} 個位`, lat: s.lat, lon: s.lon, tag: "骨位街" });
+      // 2. Fallback to OSM Nominatim reverse
+      try {
+        const now = Date.now();
+        if (now - lastNominatimAt >= 1100) {
+          lastNominatimAt = now;
+          const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=zh-HK&addressdetails=1`);
+          if (resp.ok) {
+            const d = await resp.json();
+            const ad = d.address || {};
+            const nm = cleanSpaces(d.name || "");
+            const road = cleanSpaces([ad.road, ad.house_number ? `${ad.house_number}號` : ""].filter(Boolean).join(" "));
+            const dist = cleanSpaces(ad.suburb || ad.city_district || "");
+            const label = nm || road || dist;
+            if (label) return label;
+          }
         }
-      }
-      return dedup.slice(0, 8);
+      } catch (e) {}
+      return "自選位置";
     }
 
-    function renderSuggestions(items) {
+    function dropPinAt(lat, lon) {
+      if (!inHK(lat, lon)) {
+        showToast("請長按香港範圍內嘅地圖位置");
+        return;
+      }
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} }
+      if (map) map.closePopup();
+      const myPinSeq = ++pinSeq;
+      const dest = { name: "自選位置（查詢街名中…）", sub: `${lat.toFixed(5)}, ${lon.toFixed(5)}`, lat, lon, isPin: true, skipRecent: true };
+      selectDestination(dest, false);
+      showToast("已插針，顯示最近骨位");
+
+      reverseGeocodeHK(lat, lon).then(resolved => {
+        if (myPinSeq !== pinSeq || !currentDest || !currentDest.isPin) return;
+        currentDest.name = resolved || "自選位置";
+        document.getElementById("panelHeaderLabel").textContent = `目的地：${currentDest.name}`;
+        if (destMarker) {
+          destMarker.setPopupContent(`<strong>自選目的地</strong><br/>${esc(currentDest.name)}`);
+        }
+      });
+    }
+
+    function initMapLongPress() {
+      if (!map) return;
+      const container = map.getContainer();
+      let pressTimer = null;
+      let startPt = null;
+      let suppressClickUntil = 0;
+
+      function cancelPress() {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+        startPt = null;
+      }
+      function isUiTarget(target) {
+        return !!(target && target.closest && target.closest(".leaflet-popup, .leaflet-control, .spot-pin, .dest-pin"));
+      }
+      function pointToLatLng(clientX, clientY) {
+        const rect = container.getBoundingClientRect();
+        return map.containerPointToLatLng([clientX - rect.left, clientY - rect.top]);
+      }
+
+      // Desktop right-click
+      map.on("contextmenu", (ev) => {
+        if (ev.originalEvent) ev.originalEvent.preventDefault();
+        cancelPress();
+        dropPinAt(ev.latlng.lat, ev.latlng.lng);
+      });
+
+      // Mobile touch long-press (~520ms)
+      container.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1 || isUiTarget(e.target)) { cancelPress(); return; }
+        const t = e.touches[0];
+        startPt = { x: t.clientX, y: t.clientY };
+        pressTimer = setTimeout(() => {
+          if (!startPt) return;
+          const ll = pointToLatLng(startPt.x, startPt.y);
+          cancelPress();
+          suppressClickUntil = Date.now() + 500;
+          dropPinAt(ll.lat, ll.lng);
+        }, 520);
+      }, { passive: true });
+      container.addEventListener("touchmove", (e) => {
+        if (!startPt || e.touches.length !== 1) { cancelPress(); return; }
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - startPt.x, t.clientY - startPt.y) > 10) cancelPress();
+      }, { passive: true });
+      container.addEventListener("touchend", cancelPress, { passive: true });
+      container.addEventListener("touchcancel", cancelPress, { passive: true });
+
+      // Desktop left-button long-press (~550ms)
+      container.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || isUiTarget(e.target)) return;
+        startPt = { x: e.clientX, y: e.clientY };
+        pressTimer = setTimeout(() => {
+          if (!startPt) return;
+          const ll = pointToLatLng(startPt.x, startPt.y);
+          cancelPress();
+          suppressClickUntil = Date.now() + 500;
+          dropPinAt(ll.lat, ll.lng);
+        }, 550);
+      });
+      container.addEventListener("mousemove", (e) => {
+        if (!startPt) return;
+        if (Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 8) cancelPress();
+      });
+      container.addEventListener("mouseup", cancelPress);
+      container.addEventListener("mouseleave", cancelPress);
+      container.addEventListener("click", (e) => {
+        if (Date.now() < suppressClickUntil) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }, true);
+
+      map.on("movestart zoomstart dragstart", cancelPress);
+    }
+
+    function renderSuggestions(items, opts) {
       const box = document.getElementById("suggestList");
+      const isRecent = !!(opts && opts.isRecent);
       if (!items.length) { box.style.display = "none"; return; }
-      box.innerHTML = items.map((it, i) => `
+      const headerHtml = isRecent
+        ? `<div class="suggest-head"><span>最近搜尋</span><button type="button" class="suggest-clear-btn" id="clearRecentBtn">清除</button></div>`
+        : "";
+      box.innerHTML = headerHtml + items.map((it, i) => `
         <button type="button" class="suggest-item" data-sidx="${i}">
-          <div class="suggest-name"><span>${esc(it.name)}</span><span class="suggest-tag">${esc(it.tag)}</span></div>
-          <div class="suggest-addr">${esc(it.sub)}</div>
+          <div class="suggest-name"><span>${esc(it.name)}</span><span class="suggest-tag">${esc(it.tag || (isRecent ? "最近" : "地點"))}</span></div>
+          <div class="suggest-addr">${esc(it.sub || "香港地點")}</div>
         </button>`).join("");
       box.style.display = "block";
+      const clearRecentBtn = document.getElementById("clearRecentBtn");
+      if (clearRecentBtn) {
+        clearRecentBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          clearRecentDests();
+          box.style.display = "none";
+          showToast("已清除搜尋紀錄");
+        });
+      }
       box.querySelectorAll("[data-sidx]").forEach(b => b.addEventListener("click", () => {
         const pick = items[Number(b.dataset.sidx)];
         box.style.display = "none";
@@ -799,11 +1323,21 @@
       }));
     }
 
+    function showRecentIfAvailable() {
+      if (inputEl.value.trim()) return;
+      if (prefs.recent && prefs.recent.length) {
+        renderSuggestions(prefs.recent, { isRecent: true });
+      } else {
+        document.getElementById("suggestList").style.display = "none";
+      }
+    }
+
     let searchSeq = 0;
 
     function selectDestination(dest, triggerAutoNav) {
       searchSeq++;
       if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+      if (searchAbort) { searchAbort.abort(); searchAbort = null; }
       document.getElementById("suggestList").style.display = "none";
       currentMode = "search";
       currentDest = dest;
@@ -811,6 +1345,7 @@
       document.getElementById("modeFavBtn").classList.remove("active");
       document.getElementById("optsDrawer").classList.remove("open");
       document.getElementById("optsBtn").textContent = "熱門 / 設定 ▴";
+      addRecentDest(dest);
       savePrefs();
       renderResults(triggerAutoNav);
     }
@@ -909,10 +1444,10 @@
       }
 
       // Highlight destination + top 6 pins on map
-      L.marker([currentDest.lat, currentDest.lon], {
+      destMarker = L.marker([currentDest.lat, currentDest.lon], {
         zIndexOffset: 600,
         icon: L.divIcon({ className: "", html: `<div class="dest-pin"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] })
-      }).bindPopup(`<strong>目的地</strong><br/>${esc(currentDest.name)}`, POPUP_OPTS).addTo(highlightLayer);
+      }).bindPopup(`<strong>${currentDest.isPin ? "自選目的地" : "目的地"}</strong><br/>${esc(currentDest.name)}`, POPUP_OPTS).addTo(highlightLayer);
 
       routeLine = L.polyline([[currentDest.lat, currentDest.lon], [best.lat, best.lon]], {
         color: "#22c55e", weight: 3.5, dashArray: "6 6", opacity: 0.92
@@ -968,39 +1503,57 @@
     const inputEl = document.getElementById("addressInput"), clearBtn = document.getElementById("clearInputBtn");
     function updateClearBtn() { clearBtn.style.display = inputEl.value.trim() ? "flex" : "none"; }
 
+    inputEl.addEventListener("focus", () => {
+      if (!inputEl.value.trim()) showRecentIfAvailable();
+    });
     inputEl.addEventListener("input", () => {
       updateClearBtn();
       if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+      if (searchAbort) { searchAbort.abort(); searchAbort = null; }
       const q = inputEl.value.trim();
-      if (!q) { document.getElementById("suggestList").style.display = "none"; return; }
+      if (!q) { showRecentIfAvailable(); return; }
       const mySeq = ++searchSeq;
+      // Show instant local hits right away if any, then merge live GeoInfo + ALS results
+      const quickLocal = mergeSearchResults([searchLocal(q)]);
+      if (quickLocal.length) renderSuggestions(quickLocal.slice(0, 6));
       suggestTimer = setTimeout(async () => {
-        const res = await geocodeALS(q);
+        searchAbort = new AbortController();
+        const res = await searchDestinations(q, { allowNominatim: false, signal: searchAbort.signal });
         if (mySeq === searchSeq) renderSuggestions(res);
-      }, 250);
+      }, 240);
     });
     clearBtn.addEventListener("click", () => {
       searchSeq++;
       if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+      if (searchAbort) { searchAbort.abort(); searchAbort = null; }
       inputEl.value = ""; updateClearBtn();
-      document.getElementById("suggestList").style.display = "none";
       inputEl.focus();
+      showRecentIfAvailable();
     });
 
     async function runSearch() {
-      searchSeq++;
+      const mySeq = ++searchSeq;
       if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+      if (searchAbort) { searchAbort.abort(); searchAbort = null; }
       const q = inputEl.value.trim();
       document.getElementById("suggestList").style.display = "none";
-      if (!q) { showToast("輸入地址或撳「我附近」"); inputEl.focus(); return; }
-      const preset = HOTSPOTS.find(h => h.name === q || h.name.includes(q));
-      if (preset) { selectDestination(preset, prefs.autoNav); return; }
+      if (!q) { showToast("輸入地址、地標或長按地圖插針"); inputEl.focus(); showRecentIfAvailable(); return; }
       const btn = document.getElementById("searchNavBtn");
       btn.disabled = true; btn.textContent = "…";
       try {
-        const res = await geocodeALS(q);
-        if (!res.length) showToast("搵唔到呢個地址，試下簡短街名");
-        else selectDestination(res[0], prefs.autoNav);
+        searchAbort = new AbortController();
+        const res = await searchDestinations(q, { allowNominatim: true, signal: searchAbort.signal });
+        if (mySeq !== searchSeq) return;
+        if (!res.length) {
+          showToast("搵唔到呢個地點，試下簡短名稱或長按地圖插針");
+        } else if (isHighConfidenceMatch(res)) {
+          inputEl.value = res[0].name;
+          updateClearBtn();
+          selectDestination(res[0], prefs.autoNav);
+        } else {
+          renderSuggestions(res);
+          showToast("請從清單揀選目的地");
+        }
       } finally { btn.disabled = false; btn.textContent = "搵位"; }
     }
     document.getElementById("searchNavBtn").addEventListener("click", runSearch);
@@ -1011,7 +1564,7 @@
       if (!navigator.geolocation) { showToast("裝置唔支援 GPS"); return; }
       showToast("定位中…");
       navigator.geolocation.getCurrentPosition(
-        pos => selectDestination({ name: "我目前位置", lat: pos.coords.latitude, lon: pos.coords.longitude }, prefs.autoNav),
+        pos => selectDestination({ name: "我目前位置", lat: pos.coords.latitude, lon: pos.coords.longitude, skipRecent: true }, prefs.autoNav),
         () => showToast("未允許位置權限"),
         { enableHighAccuracy: true, timeout: 10000 }
       );
